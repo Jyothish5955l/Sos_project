@@ -118,15 +118,40 @@ function updateReadinessUI() {
         );
 
         if (isShieldArmed) {
-            badge.textContent = "🛡️ Full Protection Armed";
-            badge.className = "readiness-badge armed";
+            badge.innerHTML = `<span class="green-dot"></span><span>Protection Active</span>`;
+            badge.className = "protection-status-pill active-pill";
         } else if (systemReadiness.contactsCount === 0) {
-            badge.textContent = "⚠️ Action: Add Contacts";
-            badge.className = "readiness-badge partial";
+            badge.innerHTML = `<span class="green-dot"></span><span>Add Guardians</span>`;
+            badge.className = "protection-status-pill partial";
         } else {
-            badge.textContent = "🟡 Partial Defense Active";
-            badge.className = "readiness-badge partial";
+            badge.innerHTML = `<span class="green-dot"></span><span>Partial Defense</span>`;
+            badge.className = "protection-status-pill partial";
         }
+    }
+
+    syncSystemHealthRings();
+}
+
+function syncSystemHealthRings() {
+    const gActive = systemReadiness.gesture === "active";
+    const vActive = systemReadiness.voice === "listening";
+    const gpsActive = systemReadiness.gps === "ready";
+    const cActive = systemReadiness.contactsCount > 0;
+
+    const setRing = (id, state) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = `health-circle ${state}`;
+    };
+
+    setRing("ringGesture", gActive ? "active" : (systemReadiness.gesture === "waiting" ? "warning" : "danger"));
+    setRing("ringGps", gpsActive ? "active" : (systemReadiness.gps === "checking" ? "warning" : "danger"));
+    setRing("ringVoice", vActive ? "active" : "warning");
+    setRing("ringContacts", cActive ? "active" : "warning");
+
+    const summaryWord = document.getElementById("healthSummaryWord");
+    if (summaryWord) {
+        summaryWord.textContent = (gActive || vActive) && cActive ? "All Good" : "Check Sensors";
     }
 }
 
@@ -137,12 +162,26 @@ function probeGpsReadiness() {
         return;
     }
     navigator.geolocation.getCurrentPosition(
-        () => {
+        (pos) => {
             systemReadiness.gps = "ready";
+            const lat = pos?.coords?.latitude;
+            const lng = pos?.coords?.longitude;
+            if (typeof lat === "number" && typeof lng === "number") {
+                const coordsEl = document.getElementById("liveMapCoords");
+                const mapLinkEl = document.getElementById("liveMapLink");
+                if (coordsEl) {
+                    coordsEl.textContent = `You are here (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                }
+                if (mapLinkEl) {
+                    mapLinkEl.href = `https://www.google.com/maps?q=${lat},${lng}`;
+                }
+            }
             updateReadinessUI();
         },
         () => {
             systemReadiness.gps = "unavailable";
+            const statusText = document.getElementById("liveLocationStatusText");
+            if (statusText) statusText.textContent = "Standby";
             updateReadinessUI();
         },
         { timeout: 5000, maximumAge: 30000 }
@@ -830,7 +869,12 @@ function showDashboard() {
 
         const settingsEmail = document.getElementById("settingsUserEmail");
         if (settingsEmail) {
-            settingsEmail.textContent = currentUser.email || currentUser.name || "jyothish";
+            settingsEmail.textContent = currentUser.email || currentUser.name || "user";
+        }
+
+        const avatarInitial = document.getElementById("userAvatarInitial");
+        if (avatarInitial && currentUser.name) {
+            avatarInitial.textContent = currentUser.name.trim().charAt(0).toUpperCase();
         }
     }
 
@@ -2403,6 +2447,29 @@ async function loadContacts() {
         }
 
 
+        const previewContacts = document.getElementById("dashboardContactsPreview");
+        if (previewContacts) {
+            if (!data.contacts || data.contacts.length === 0) {
+                previewContacts.innerHTML = `<div class="preview-empty">No contacts yet. Click "View All" to add a guardian.</div>`;
+            } else {
+                previewContacts.innerHTML = data.contacts.slice(0, 3).map(c => {
+                    const initial = (c.name || "G").trim().charAt(0).toUpperCase();
+                    return `
+                        <div class="preview-row">
+                            <div class="preview-row-left">
+                                <span class="preview-avatar">${escapeHtml(initial)}</span>
+                                <div class="preview-row-text">
+                                    <strong>${escapeHtml(c.name)}</strong>
+                                    <small>${escapeHtml(c.phone)}</small>
+                                </div>
+                            </div>
+                            <span class="preview-tag green">● Active</span>
+                        </div>
+                    `;
+                }).join("");
+            }
+        }
+
         if (
             !data.contacts ||
             data.contacts.length === 0
@@ -2777,6 +2844,61 @@ async function loadHistory() {
         }
 
 
+        const bellBadge = document.getElementById("bellBadgeCount");
+        if (bellBadge) {
+            bellBadge.textContent = (data.events && data.events.length) ? data.events.length : 0;
+        }
+
+        const previewHistory = document.getElementById("dashboardHistoryPreview");
+        if (previewHistory) {
+            if (!data.events || data.events.length === 0) {
+                previewHistory.innerHTML = `<div class="preview-empty">No SOS alerts recorded yet.</div>`;
+            } else {
+                previewHistory.innerHTML = data.events.slice(0, 3).map(ev => {
+                    const trig = (ev.trigger_type || "manual").toLowerCase();
+                    let label = "Emergency Alert";
+                    let tag = "Manual SOS";
+                    let ico = "🚨";
+                    let icoCls = "red";
+                    let tagCls = "red";
+                    if (trig.includes("gesture")) {
+                        label = "Gesture Detected";
+                        tag = "Open Palm";
+                        ico = "✋";
+                        icoCls = "indigo";
+                        tagCls = "indigo";
+                    } else if (trig.includes("voice")) {
+                        label = "Voice SOS Trigger";
+                        tag = "Voice Alert";
+                        ico = "🎤";
+                        icoCls = "purple";
+                        tagCls = "indigo";
+                    } else if (trig.includes("fall")) {
+                        label = "Fall Impact Alert";
+                        tag = "Fall Guard";
+                        ico = "🚶";
+                        icoCls = "purple";
+                        tagCls = "indigo";
+                    }
+                    const dt = new Date(ev.created_at).toLocaleString([], {
+                        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+                    });
+                    return `
+                        <div class="preview-row">
+                            <div class="preview-row-left">
+                                <span class="preview-event-ico ${icoCls}">${ico}</span>
+                                <div class="preview-row-text">
+                                    <strong>${label}</strong>
+                                    <small>${escapeHtml(dt)}</small>
+                                </div>
+                            </div>
+                            <span class="preview-tag ${tagCls}">${tag}</span>
+                        </div>
+                    `;
+                }).join("");
+            }
+        }
+
         if (
             !data.events ||
             data.events.length === 0
@@ -2821,7 +2943,7 @@ async function loadHistory() {
                                         const isSim = n.status === "simulated";
                                         const color = isSent ? "#15803d" : (isSim ? "#1d4ed8" : "#b91c1c");
                                         const bg = isSent ? "#dcfce7" : (isSim ? "#dbeafe" : "#fee2e2");
-                                        return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 7px; border-radius:6px; background:${bg}; color:${color}; font-size:11px; font-weight:700;">
+                                        return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; background:${bg}; color:${color}; font-size:11px; font-weight:700;">
                                             ${icon} ${escapeHtml(n.channel)}: ${escapeHtml(n.status)}
                                         </span>`;
                                     }).join("")}
@@ -3674,9 +3796,9 @@ function setupDashboardTabs() {
     function updateEscalationDesc(enabled) {
         if (!descElem) return;
         if (enabled) {
-            descElem.innerHTML = `Currently: <b style="color: #2563eb;">Enabled (Auto-Escalation Active)</b>. If an emergency alert is not acknowledged within 60s, SOS Guardian automatically dispatches follow-up alerts to Tier 2 and Tier 3 contacts.`;
+            descElem.innerHTML = `Currently: <b style="color: #4f46e5;">Enabled (Auto-Escalation Active)</b>. If an emergency alert is not acknowledged within 60s, SOS Guardian automatically dispatches follow-up alerts to Tier 2 and Tier 3 contacts.`;
         } else {
-            descElem.innerHTML = `Currently: <b style="color: #16a34a;">Disabled (Single Alert Mode)</b>. When disabled, SOS Guardian dispatches <b>exactly ONE urgent SMS with Google Maps pin</b> to primary guardians. No repeat messages or follow-up texts will be sent.`;
+            descElem.innerHTML = `Currently: <b style="color: #15803d;">Disabled (Single Alert Mode)</b>. When disabled, SOS Guardian dispatches <b>exactly ONE urgent SMS with Google Maps pin</b> to primary guardians. No repeat messages or follow-up texts will be sent.`;
         }
     }
 

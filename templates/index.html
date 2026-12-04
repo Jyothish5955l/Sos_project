@@ -6,9 +6,12 @@
 
     <title>SOS Guardian — Emergency Assistance & Protection</title>
 
-    <link rel="stylesheet" href="/static/style.css?v=3.1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=5.0">
 
-    <!-- Instant Bulletproof Tab Switching (Runs before anything else) -->
+    <!-- Instant Bulletproof Tab Switching -->
     <script>
         function switchDashboardTab(tabId) {
             if (!tabId) return;
@@ -35,7 +38,7 @@
         window.switchDashboardTab = switchDashboardTab;
     </script>
 
-    <script type="module" src="/static/app.js?v=3.1"></script>
+    <script type="module" src="/static/app.js?v=5.0"></script>
 </head>
 
 <body>
@@ -43,25 +46,28 @@
 <!-- ================= AUTH ================= -->
 
 <section id="authPage" class="page auth-page">
-
     <div class="auth-card">
 
-        <div class="logo">🛡️</div>
+        <div class="logo" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2L4 5.5V11.5C4 16.5 7.4 21.1 12 22.5C16.6 21.1 20 16.5 20 11.5V5.5L12 2Z" stroke="#4f46e5" stroke-width="2" fill="#eef2ff"/>
+                <path d="M12 16.2C12 16.2 7.8 13.4 7.8 10.3C7.8 8.8 9 7.7 10.3 7.7C11.1 7.7 11.7 8.1 12 8.7C12.3 8.1 12.9 7.7 13.7 7.7C15 7.7 16.2 8.8 16.2 10.3C16.2 13.4 12 16.2 12 16.2Z" fill="#ef4444"/>
+                <polyline points="8.5 11.2 10.4 11.2 11.3 9.7 12.6 12.4 13.5 11.2 15.5 11.2" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
 
         <h1 id="authTitle">SOS Guardian</h1>
 
         <p id="authSubtitle">
-            Your personal emergency protection system.
+            Safety • Security • Support — Your personal emergency protection system.
         </p>
 
         <div id="authMessage" class="message"></div>
 
         <!-- LOGIN -->
-
         <form id="loginForm">
-
             <div class="form-group">
-                <label>Email</label>
+                <label for="loginEmail">Email</label>
                 <input
                     type="email"
                     id="loginEmail"
@@ -71,7 +77,7 @@
             </div>
 
             <div class="form-group">
-                <label>Password</label>
+                <label for="loginPassword">Password</label>
                 <input
                     type="password"
                     id="loginPassword"
@@ -83,15 +89,12 @@
             <button class="primary-btn" type="submit">
                 Login
             </button>
-
         </form>
 
         <!-- REGISTER -->
-
         <form id="registerForm" class="hidden">
-
             <div class="form-group">
-                <label>Full Name</label>
+                <label for="registerName">Full Name</label>
                 <input
                     type="text"
                     id="registerName"
@@ -101,7 +104,7 @@
             </div>
 
             <div class="form-group">
-                <label>Email</label>
+                <label for="registerEmail">Email</label>
                 <input
                     type="email"
                     id="registerEmail"
@@ -111,7 +114,7 @@
             </div>
 
             <div class="form-group">
-                <label>Password</label>
+                <label for="registerPassword">Password</label>
                 <input
                     type="password"
                     id="registerPassword"
@@ -124,31 +127,23 @@
             <button class="primary-btn" type="submit">
                 Create Account
             </button>
-
         </form>
 
         <div class="auth-switch">
-            <span id="authSwitchText">
-                Don't have an account?
-            </span>
-
-            <button id="authSwitchButton" type="button">
-                Sign Up
-            </button>
+            <span id="authSwitchText">Don't have an account?</span>
+            <button id="authSwitchButton" type="button">Sign Up</button>
         </div>
 
     </div>
-
 </section>
 
 
 <!-- ================= PERMISSION SETUP ================= -->
 
 <section id="setupPage" class="page setup-page hidden">
-
     <div class="setup-card">
 
-        <div class="setup-icon">🛡️</div>
+        <div class="setup-icon" aria-hidden="true">🛡️</div>
 
         <h1>Activate Emergency Protection</h1>
 
@@ -158,76 +153,36 @@
         </p>
 
         <!-- CAMERA -->
-
         <div class="permission-card">
-
             <div class="permission-icon">📷</div>
-
             <div class="permission-info">
                 <strong>Camera</strong>
-                <span>
-                    Used for hand gesture SOS detection.
-                </span>
+                <span>Used for hand gesture SOS detection.</span>
             </div>
-
-            <span
-                id="cameraStatus"
-                class="permission-status waiting"
-            >
-                Waiting
-            </span>
-
+            <span id="cameraStatus" class="permission-status waiting">Waiting</span>
         </div>
 
         <!-- MICROPHONE -->
-
         <div class="permission-card">
-
             <div class="permission-icon">🎤</div>
-
             <div class="permission-info">
                 <strong>Microphone</strong>
-                <span>
-                    Used for hands-free voice SOS detection.
-                </span>
+                <span>Used for hands-free voice SOS detection.</span>
             </div>
-
-            <span
-                id="microphoneStatus"
-                class="permission-status waiting"
-            >
-                Waiting
-            </span>
-
+            <span id="microphoneStatus" class="permission-status waiting">Waiting</span>
         </div>
 
         <!-- LOCATION -->
-
         <div class="permission-card">
-
             <div class="permission-icon">📍</div>
-
             <div class="permission-info">
                 <strong>Location</strong>
-                <span>
-                    Used to send your emergency location.
-                </span>
+                <span>Used to send your emergency location.</span>
             </div>
-
-            <span
-                id="locationStatus"
-                class="permission-status waiting"
-            >
-                Waiting
-            </span>
-
+            <span id="locationStatus" class="permission-status waiting">Waiting</span>
         </div>
 
-        <button
-            id="enableProtectionButton"
-            class="primary-btn"
-            type="button"
-        >
+        <button id="enableProtectionButton" class="primary-btn" type="button">
             Enable Emergency Protection
         </button>
 
@@ -237,7 +192,6 @@
         </div>
 
     </div>
-
 </section>
 
 
@@ -245,824 +199,954 @@
 
 <section id="dashboard" class="dashboard hidden">
 
-    <header class="topbar">
+    <div class="app-shell">
 
-        <div class="brand" onclick="switchDashboardTab('tabEmergency')" style="cursor: pointer;" title="Back to Emergency Center">
-            <span class="brand-icon">🛡️</span>
-            <div class="brand-text-group">
-                <span class="brand-title">SOS Guardian</span>
-                <span class="brand-status-tag">ACTIVE PROTECTION</span>
-            </div>
-        </div>
-
-        <div class="user-area">
-
-            <button id="topbarSosButton" class="topbar-sos-btn" type="button" title="Instant Emergency Alert">
-                <span class="sos-dot"></span>
-                🚨 Quick SOS
-            </button>
-
-            <div class="user-pill" title="Signed in as active user">
-                <span class="user-avatar-icon">👤</span>
-                <span id="dashboardUserName">User</span>
-            </div>
-
-            <button id="logoutButton" class="logout-btn" type="button" title="Sign out of account">
-                Logout
-            </button>
-
-        </div>
-
-    </header>
-
-
-    <main class="dashboard-content">
-
-        <div class="welcome">
-
-            <div>
-                <h1>
-                    Welcome,
-                    <span id="welcomeName">User</span>
-                </h1>
-
-                <p>
-                    Your personal emergency protection command center.
-                </p>
+        <!-- LEFT SIDEBAR (EXACT MATCH TO REFERENCE) -->
+        <aside class="sidebar" aria-label="Sidebar Navigation">
+            <div class="sidebar-brand" onclick="switchDashboardTab('tabEmergency')" title="SOS Guardian Dashboard">
+                <div class="brand-shield-emblem">
+                    <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+                        <path d="M24 4L8 10.5V22.5C8 33 14.8 41.8 24 44.5C33.2 41.8 40 33 40 22.5V10.5L24 4Z" fill="#ffffff" stroke="url(#shieldStroke)" stroke-width="2.6"/>
+                        <path d="M24 31.5C24 31.5 16 26.2 16 20.5C16 17.6 18.2 15.5 20.8 15.5C22.3 15.5 23.4 16.3 24 17.4C24.6 16.3 25.7 15.5 27.2 15.5C29.8 15.5 32 17.6 32 20.5C32 26.2 24 31.5 24 31.5Z" fill="#ef4444"/>
+                        <polyline points="17.5 22 20.8 22 22.3 19.2 24.5 24.5 26 22 30.5 22" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <defs>
+                            <linearGradient id="shieldStroke" x1="8" y1="4" x2="40" y2="44" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#4f46e5"/>
+                                <stop offset="1" stop-color="#7c3aed"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <span class="sidebar-brand-title">SOS Guardian</span>
+                <span class="sidebar-brand-sub">Safety • Security • Support</span>
             </div>
 
-            <div class="active-badge">
-                🟢 Protection Active
-            </div>
-
-        </div>
-
-
-        <!-- ================= UPPER DASHBOARD NAVIGATION (CAROUSEL / TABS) ================= -->
-        <nav class="dashboard-tabs" aria-label="Dashboard views">
-            <button type="button" class="tab-btn active" data-tab="tabEmergency" onclick="switchDashboardTab('tabEmergency')">
-                <span class="tab-icon">🚨</span>
-                <span class="tab-text">Emergency Center</span>
-            </button>
-            <button type="button" class="tab-btn" data-tab="tabGuardians" onclick="switchDashboardTab('tabGuardians')">
-                <span class="tab-icon">👥</span>
-                <span class="tab-text">Guardians & Tiers</span>
-            </button>
-            <button type="button" class="tab-btn" data-tab="tabTriggers" onclick="switchDashboardTab('tabTriggers')">
-                <span class="tab-icon">✋</span>
-                <span class="tab-text">AI Sensors & Triggers</span>
-            </button>
-            <button type="button" class="tab-btn" data-tab="tabSafety" onclick="switchDashboardTab('tabSafety')">
-                <span class="tab-icon">⏱️</span>
-                <span class="tab-text">Safety Tools</span>
-            </button>
-            <button type="button" class="tab-btn" data-tab="tabHistory" onclick="switchDashboardTab('tabHistory')">
-                <span class="tab-icon">📜</span>
-                <span class="tab-text">SOS History</span>
-            </button>
-            <button type="button" class="tab-btn" data-tab="tabSettings" onclick="switchDashboardTab('tabSettings')">
-                <span class="tab-icon">⚙️</span>
-                <span class="tab-text">Settings</span>
-            </button>
-        </nav>
-
-        <!-- ================= TAB 1: EMERGENCY CENTER ================= -->
-        <div id="tabEmergency" class="tab-content">
-
-            <!-- ACTIVE EMERGENCY & LIVE TRACKING PANEL (VISIBLE WHEN SOS TRIGGERED) -->
-            <section id="activeEmergencyPanel" class="panel emergency-active-panel hidden">
-                <div class="emergency-active-header">
-                    <div>
-                        <span class="pulse-dot"></span>
-                        <h3 id="activeEmergencyHeading">🚨 Active Emergency In Progress</h3>
-                        <p id="activeEmergencySubtitle">Live multi-channel emergency alert dispatched to guardians and responders.</p>
-                    </div>
-                    <div class="emergency-active-badges">
-                        <span id="activeEventIdBadge" class="badge-pill">Event #--</span>
-                        <span id="activeEscalationBadge" class="badge-pill tier-pill">Tier 1 Primary</span>
-                    </div>
-                </div>
-
-                <div class="emergency-active-grid">
-                    <div class="active-metric-card">
-                        <span class="metric-label">📍 Live GPS Stream</span>
-                        <strong id="activeBreadcrumbsCount">1 breadcrumb</strong>
-                        <small id="activeCoordinatesText">Streaming coordinates...</small>
-                    </div>
-
-                    <div class="active-metric-card">
-                        <span class="metric-label">⏱️ Escalation Status</span>
-                        <strong id="escalationStatusText">Tier 1 Notified</strong>
-                        <small id="escalationCountdownText">Single Alert Mode (Auto-escalation disabled)</small>
-                    </div>
-
-                    <div class="active-metric-card">
-                        <span class="metric-label">🛡️ Acknowledgement</span>
-                        <strong id="acknowledgementStatusText">Awaiting Response</strong>
-                        <small id="acknowledgedByText">Unacknowledged</small>
-                    </div>
-                </div>
-
-                <div class="emergency-active-actions">
-                    <button id="btnManualEscalate" class="btn btn-warning-action" type="button">
-                        ⚡ Escalate to Next Tier Now
-                    </button>
-                    <button id="btnAcknowledgeAlert" class="btn btn-success-action" type="button">
-                        ✅ Acknowledge / Responder On Scene
-                    </button>
-                    <a id="btnTrackingMapLink" href="#" target="_blank" class="btn btn-outline-action">
-                        🗺️ Open Live Tracking Trail
-                    </a>
-                </div>
-            </section>
-
-            <!-- MANUAL SOS BUTTON -->
-            <section class="sos-panel">
-                <div>
-                    <h2>Emergency SOS</h2>
-                    <p>Press the button if you need immediate help.</p>
-                </div>
-
-                <button
-                    id="sosButton"
-                    class="sos-button"
-                    type="button"
-                    aria-label="Activate Emergency SOS immediately"
-                >
-                    <span>SOS</span>
-                    <small>EMERGENCY</small>
-                </button>
-
-                <div class="trigger-info">
-                    ✋ Hand Gesture &nbsp; • &nbsp; 🔴 Manual Button &nbsp; • &nbsp; 🎤 Voice Commands &nbsp; • &nbsp; 🚶‍♂️ Fall Detection &nbsp; • &nbsp; ⏱️ Safety Check-in
-                </div>
-            </section>
-
-            <!-- SINGLE-ALERT CELLULAR GATEWAY BANNER -->
-            <div class="mode-banner">
-                <span class="mode-icon">📱</span>
-                <div class="mode-text">
-                    <strong>Direct Cellular SMS Gateway Active (httpSMS)</strong>
-                    <p>Dispatches real SMS with clickable Google Maps GPS coordinates directly via your Android gateway (SIM1: +916363703957).</p>
-                </div>
-            </div>
-
-            <!-- QUICK JUMP MATRIX -->
-            <div class="quick-jump-grid">
-                <button type="button" class="quick-jump-card" onclick="switchDashboardTab('tabGuardians')">
-                    <span class="jump-icon">👥</span>
-                    <div class="jump-info">
-                        <strong>Guardians & Tiers</strong>
-                        <small>Manage contacts & priority levels</small>
-                    </div>
-                    <span class="jump-arrow">→</span>
-                </button>
-
-                <button type="button" class="quick-jump-card" onclick="switchDashboardTab('tabTriggers')">
-                    <span class="jump-icon">✋</span>
-                    <div class="jump-info">
-                        <strong>AI Sensors Hub</strong>
-                        <small>Camera gesture, voice & fall trigger</small>
-                    </div>
-                    <span class="jump-arrow">→</span>
-                </button>
-
-                <button type="button" class="quick-jump-card" onclick="switchDashboardTab('tabSafety')">
-                    <span class="jump-icon">⏱️</span>
-                    <div class="jump-info">
-                        <strong>Safety Tools</strong>
-                        <small>Check-in timer & emergency hospitals</small>
-                    </div>
-                    <span class="jump-arrow">→</span>
-                </button>
-
-                <button type="button" class="quick-jump-card" onclick="switchDashboardTab('tabSettings')">
-                    <span class="jump-icon">⚙️</span>
-                    <div class="jump-info">
-                        <strong>System Settings</strong>
-                        <small>Alert mode, siren test & gateway</small>
-                    </div>
-                    <span class="jump-arrow">→</span>
-                </button>
-            </div>
-
-            <!-- SYSTEM READINESS MATRIX -->
-            <section class="readiness-panel" aria-label="System Readiness Matrix">
-                <div class="readiness-header">
-                    <div class="readiness-title-group">
-                        <span class="readiness-shield">🛡️</span>
-                        <div>
-                            <h2>System Readiness Matrix</h2>
-                            <p>Live health and sensor telemetry across all emergency modalities.</p>
-                        </div>
-                    </div>
-                    <div id="overallReadinessBadge" class="readiness-badge initializing">
-                        Initializing Sensors...
-                    </div>
-                </div>
-
-                <div class="readiness-grid">
-                    <div class="readiness-card">
-                        <div class="readiness-icon-wrap">✋</div>
-                        <div class="readiness-details">
-                            <span class="readiness-label">Gesture Guardian</span>
-                            <strong id="matrixGestureStatus" class="readiness-value waiting">Initializing...</strong>
-                        </div>
-                    </div>
-
-                    <div class="readiness-card">
-                        <div class="readiness-icon-wrap">🎤</div>
-                        <div class="readiness-details">
-                            <span class="readiness-label">Voice SOS Engine</span>
-                            <strong id="matrixVoiceStatus" class="readiness-value waiting">Initializing...</strong>
-                        </div>
-                    </div>
-
-                    <div class="readiness-card">
-                        <div class="readiness-icon-wrap">📍</div>
-                        <div class="readiness-details">
-                            <span class="readiness-label">GPS Geolocation</span>
-                            <strong id="matrixGpsStatus" class="readiness-value waiting">Checking Signal...</strong>
-                        </div>
-                    </div>
-
-                    <div class="readiness-card">
-                        <div class="readiness-icon-wrap">👥</div>
-                        <div class="readiness-details">
-                            <span class="readiness-label">Emergency Contacts</span>
-                            <strong id="matrixContactsStatus" class="readiness-value waiting">Checking...</strong>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- EMERGENCY HELPLINES -->
-            <section class="panel helplines-panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>🚨 Quick Emergency Helplines (Direct Dial)</h3>
-                        <p class="intelligent-subtitle">One-tap telephone access to 24/7 national emergency response services.</p>
-                    </div>
-                </div>
-
-                <div class="helpline-pills">
-                    <a href="tel:112" class="helpline-pill police">🚨 Police / All-in-One (112 / 100)</a>
-                    <a href="tel:108" class="helpline-pill ambulance">🚑 Ambulance (108 / 102)</a>
-                    <a href="tel:1091" class="helpline-pill women">🛡️ Women Helpline (1091)</a>
-                    <a href="tel:101" class="helpline-pill fire">🚒 Fire Service (101)</a>
-                </div>
-            </section>
-
-        </div>
-
-        <!-- ================= TAB 2: GUARDIANS & PRIORITY TIERS ================= -->
-        <div id="tabGuardians" class="tab-content hidden">
-
-            <div class="dashboard-view-header">
-                <div class="view-title-group">
-                    <h2>👥 Guardian Contacts & Priority Escalation Tiers</h2>
-                    <p>Configure primary and backup guardians. Live SMS texts are dispatched with clickable Google Maps GPS pins.</p>
-                </div>
-                <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
-                    ← Emergency Center
-                </button>
-            </div>
-
-            <!-- TIER EXPLANATION CARD -->
-            <section class="panel tier-panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>💡 How Guardian Priority Tiers Work</h3>
-                        <p class="guardian-subtitle">Your contacts are organized into 3 protection rings for reliable escalation.</p>
-                    </div>
-                </div>
-
-                <div class="tier-columns">
-                    <div class="tier-item tier-1">
-                        <div class="tier-badge-header">
-                            <span class="tier-pill">Tier 1 — Primary</span>
-                            <span class="tier-when">Immediate Alert</span>
-                        </div>
-                        <p>Immediate family (Mom, Dad, Spouse). Notified instantly on any SOS trigger with full Google Maps pin via cellular SMS.</p>
-                    </div>
-
-                    <div class="tier-item tier-2">
-                        <div class="tier-badge-header">
-                            <span class="tier-pill tier-2-pill">Tier 2 — Secondary</span>
-                            <span class="tier-when">Escalation Alert</span>
-                        </div>
-                        <p>Close friends, roommates, or neighbors. Notified after 60s if Tier 1 does not acknowledge or on manual escalation.</p>
-                    </div>
-
-                    <div class="tier-item tier-3">
-                        <div class="tier-badge-header">
-                            <span class="tier-pill tier-3-pill">Tier 3 — Backup</span>
-                            <span class="tier-when">Critical Fallback</span>
-                        </div>
-                        <p>Extended emergency contacts, local doctors, or trusted supervisors for high-severity alerts.</p>
-                    </div>
-                </div>
-            </section>
-
-            <!-- CONTACTS MANAGER -->
-            <section class="panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>➕ Add Emergency Contact</h3>
-                        <p class="guardian-subtitle">📲 SMS alerts sent directly to mobile phone — no app or registration required for guardians.</p>
-                    </div>
-                </div>
-
-                <form id="contactForm">
-                    <input
-                        type="text"
-                        id="contactName"
-                        placeholder="Guardian Name (e.g. Mom, Friend)"
-                        required
-                        maxlength="60"
-                    >
-
-                    <input
-                        type="tel"
-                        id="contactPhone"
-                        placeholder="10-digit Mobile Number (e.g. 9876543210)"
-                        required
-                        pattern="^\+?[0-9\s\-()]{10,15}$"
-                        title="Please enter a valid 10-digit mobile number"
-                    >
-
-                    <input
-                        type="text"
-                        id="contactTelegram"
-                        placeholder="Telegram Chat ID or @username (optional)"
-                    >
-
-                    <select id="contactPriority" class="contact-priority-select">
-                        <option value="1">Tier 1 — Primary (Immediate Alert)</option>
-                        <option value="2">Tier 2 — Secondary (Escalation)</option>
-                        <option value="3">Tier 3 — Backup (Critical Escalation)</option>
-                    </select>
-
-                    <button type="submit" id="addContactBtn">
-                        + Add Guardian Contact
-                    </button>
-                </form>
-
-                <div class="contacts-list-header">
-                    <h4>Active Guardian Roster</h4>
-                    <small>Contacts notified in an emergency</small>
-                </div>
-
-                <div id="contactList">
-                    <div class="empty">
-                        Loading contacts...
-                    </div>
-                </div>
-            </section>
-
-        </div>
-
-        <!-- ================= TAB 3: AI SENSORS & TRIGGERS ================= -->
-        <div id="tabTriggers" class="tab-content hidden">
-
-            <div class="dashboard-view-header">
-                <div class="view-title-group">
-                    <h2>✋ AI Sensors & Emergency Triggers</h2>
-                    <p>Real-time browser vision, hands-free voice speech recognition, and fall impact sensors.</p>
-                </div>
-                <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
-                    ← Emergency Center
-                </button>
-            </div>
-
-            <!-- GESTURE GUARDIAN -->
-            <section class="gesture-panel">
-                <div class="section-heading">
-                    <div>
-                        <h2>✋ Gesture Guardian</h2>
-                        <p>Show an open palm to activate hands-free SOS.</p>
-                    </div>
-
-                    <span id="gestureStatus" class="gesture-status">
-                        Starting camera...
+            <nav class="dashboard-tabs" aria-label="Dashboard views">
+                <button type="button" class="tab-btn active" data-tab="tabEmergency" onclick="switchDashboardTab('tabEmergency')">
+                    <span class="tab-icon-svg">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 3L3 10.5V20a1 1 0 0 0 1 1h5v-6h6v6h5a1 1 0 0 0 1-1v-9.5L12 3z"/>
+                        </svg>
                     </span>
-                </div>
-
-                <div class="camera-wrapper">
-                    <video id="cameraVideo" autoplay playsinline muted></video>
-                    <div class="camera-overlay">
-                        <div id="gestureText" class="gesture-waiting">
-                            Waiting for hand...
-                        </div>
-                    </div>
-                    <div class="camera-corner top-left"></div>
-                    <div class="camera-corner top-right"></div>
-                    <div class="camera-corner bottom-left"></div>
-                    <div class="camera-corner bottom-right"></div>
-                </div>
-
-                <div class="gesture-help">
-                    <strong>How it works</strong>
-                    <div class="gesture-steps">
-                        <span>1️⃣ Show your palm</span>
-                        <span>2️⃣ Keep all fingers open</span>
-                        <span>3️⃣ Hold for 2 seconds</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- VOICE SOS -->
-            <section class="voice-panel">
-                <div class="section-heading">
-                    <div>
-                        <h2>🎤 Voice SOS Guardian</h2>
-                        <p>Speak an emergency distress phrase to trigger hands-free SOS.</p>
-                    </div>
-
-                    <div class="voice-controls">
-                        <span id="voiceStatus" class="voice-status">
-                            Starting voice listener...
-                        </span>
-                        <button id="toggleVoiceButton" class="toggle-voice-btn" type="button">
-                            Pause Voice SOS
-                        </button>
-                    </div>
-                </div>
-
-                <div class="voice-telemetry">
-                    <div class="voice-transcript-wrapper">
-                        <span class="transcript-label">Live Speech Transcript:</span>
-                        <div id="voiceTranscript" class="voice-transcript">
-                            Listening for voice input...
-                        </div>
-                    </div>
-
-                    <div class="voice-phrases">
-                        <strong>Configured Emergency Phrases:</strong>
-                        <div class="phrase-tags">
-                            <span class="phrase-tag">"SOS"</span>
-                            <span class="phrase-tag">"Help me"</span>
-                            <span class="phrase-tag">"Emergency"</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- FALL & IMPACT DETECTION -->
-            <section class="panel intelligent-card">
-                <div class="panel-heading">
-                    <div>
-                        <h3>🚶‍♂️ Intelligent Fall Detection</h3>
-                        <p class="intelligent-subtitle">Real-time motion & acceleration spike sensor analysis</p>
-                    </div>
-                    <span id="fallSensorBadge" class="sensor-badge armed">🟢 Armed</span>
-                </div>
-
-                <p class="intelligent-desc">
-                    Monitors device motion for high-G impact shocks followed by immobility. Displays a 15-second audible safety prompt before automatically sounding the alarm.
-                </p>
-
-                <div class="intelligent-actions">
-                    <button id="btnSimulateFall" class="btn btn-simulate-fall" type="button">
-                        ⚡ Simulate / Test Fall Trigger
-                    </button>
-                    <span class="sensor-note">Works automatically via DeviceMotionEvent on supported mobile hardware</span>
-                </div>
-            </section>
-
-        </div>
-
-        <!-- ================= TAB 4: SAFETY TOOLS ================= -->
-        <div id="tabSafety" class="tab-content hidden">
-
-            <div class="dashboard-view-header">
-                <div class="view-title-group">
-                    <h2>⏱️ Personal Safety Tools & Check-In</h2>
-                    <p>Proactive welfare timers, dead-man check-ins, and geo-targeted emergency service locators.</p>
-                </div>
-                <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
-                    ← Emergency Center
+                    <span class="tab-text">Dashboard</span>
                 </button>
-            </div>
 
-            <!-- SAFETY CHECK-IN TIMER -->
-            <section class="panel intelligent-card">
-                <div class="panel-heading">
-                    <div>
-                        <h3>⏱️ Safety Check-in Timer</h3>
-                        <p class="intelligent-subtitle">Periodic welfare check-in / dead-man's switch</p>
-                    </div>
-                    <span id="checkinStatusBadge" class="sensor-badge standby">Standby</span>
-                </div>
-
-                <p class="intelligent-desc">
-                    Traveling alone or in an unfamiliar area? Start a safety timer. If you don't check in before it expires, automatic multi-channel emergency SOS is sent.
-                </p>
-
-                <div id="checkinSetupBox" class="checkin-setup-box">
-                    <div class="checkin-inputs">
-                        <select id="checkinDuration" class="checkin-select">
-                            <option value="15">15 Minutes (Short Walk)</option>
-                            <option value="30">30 Minutes (Commute)</option>
-                            <option value="60">1 Hour (Evening Trip)</option>
-                            <option value="120">2 Hours (Long Trip)</option>
-                        </select>
-                        <input
-                            type="text"
-                            id="checkinNote"
-                            class="checkin-note-input"
-                            placeholder="Optional note (e.g. Walking home from metro)"
-                            maxlength="120"
-                        >
-                    </div>
-                    <button id="btnStartCheckin" class="btn btn-checkin-start" type="button">
-                        ⏱️ Start Safety Timer
-                    </button>
-                </div>
-
-                <div id="checkinActiveBox" class="checkin-active-box hidden">
-                    <div class="checkin-timer-display">
-                        <span class="timer-clock">⏱️</span>
-                        <span id="checkinTimeRemaining" class="timer-numbers">15:00</span>
-                    </div>
-                    <p id="checkinActiveNote" class="checkin-active-note">Note: Walking home</p>
-                    <div class="checkin-active-actions">
-                        <button id="btnConfirmSafe" class="btn btn-confirm-safe" type="button">
-                            ✅ I Am Safe (Check In)
-                        </button>
-                        <button id="btnCancelCheckin" class="btn btn-cancel-checkin" type="button">
-                            Cancel Timer
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- NEARBY EMERGENCY SERVICES & HELPLINES -->
-            <section class="panel intelligent-card">
-                <div class="panel-heading">
-                    <div>
-                        <h3>🏥 Nearby Medical & Police Services</h3>
-                        <p class="intelligent-subtitle">Geo-targeted hospital and police station locator via GPS</p>
-                    </div>
-                </div>
-
-                <div class="nearby-search-actions">
-                    <button id="btnNearbyHospitals" class="btn btn-nearby-resource" type="button">
-                        🏥 Find Nearby Hospitals
-                    </button>
-                    <button id="btnNearbyPolice" class="btn btn-nearby-resource" type="button">
-                        🚓 Find Nearby Police Stations
-                    </button>
-                </div>
-            </section>
-
-        </div>
-
-        <!-- ================= TAB 5: INCIDENT HISTORY ================= -->
-        <div id="tabHistory" class="tab-content hidden">
-
-            <div class="dashboard-view-header">
-                <div class="view-title-group">
-                    <h2>📜 SOS Incident History & Audit Logs</h2>
-                    <p>Complete chronological audit trail of all triggered distress signals, GPS coordinates, and delivery statuses.</p>
-                </div>
-                <div class="header-action-group">
-                    <button id="btnRefreshHistory" class="btn-header-action" type="button" title="Refresh Incident Logs">
-                        🔄 Refresh
-                    </button>
-                    <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
-                        ← Emergency Center
-                    </button>
-                </div>
-            </div>
-
-            <section class="panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>Recent Emergency Events</h3>
-                        <p class="guardian-subtitle">Click "Open Location" on any incident to view the exact Google Maps GPS pin dispatched.</p>
-                    </div>
-                </div>
-
-                <div id="historyList">
-                    <div class="empty">
-                        Loading history...
-                    </div>
-                </div>
-            </section>
-
-        </div>
-
-        <!-- ================= TAB 6: SETTINGS & SYSTEM GATEWAY ================= -->
-        <div id="tabSettings" class="tab-content hidden">
-
-            <div class="dashboard-view-header">
-                <div class="view-title-group">
-                    <h2>⚙️ System Settings & Gateway Diagnostics</h2>
-                    <p>Cellular SMS dispatch configuration, alert escalation policies, siren alarm test, and system telemetry.</p>
-                </div>
-                <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
-                    ← Emergency Center
+                <button type="button" class="tab-btn" data-tab="tabGuardians" onclick="switchDashboardTab('tabGuardians')">
+                    <span class="tab-icon-svg">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                        </svg>
+                    </span>
+                    <span class="tab-text">Guardians &amp; Tiers</span>
                 </button>
+
+                <button type="button" class="tab-btn" data-tab="tabTriggers" onclick="switchDashboardTab('tabTriggers')">
+                    <span class="tab-icon-svg">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="7" y="7" width="10" height="10" rx="2"/>
+                            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+                        </svg>
+                    </span>
+                    <span class="tab-text">AI Sensors &amp; Triggers</span>
+                </button>
+
+                <button type="button" class="tab-btn" data-tab="tabSafety" onclick="switchDashboardTab('tabSafety')">
+                    <span class="tab-icon-svg">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                        </svg>
+                    </span>
+                    <span class="tab-text">Safety Tools</span>
+                </button>
+
+                <button type="button" class="tab-btn" data-tab="tabHistory" onclick="switchDashboardTab('tabHistory')">
+                    <span class="tab-icon-svg">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                            <path d="M3 3v5h5"/>
+                            <path d="M12 7v5l4 2"/>
+                        </svg>
+                    </span>
+                    <span class="tab-text">SOS History</span>
+                </button>
+
+                <button type="button" class="tab-btn" data-tab="tabSettings" onclick="switchDashboardTab('tabSettings')">
+                    <span class="tab-icon-svg">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                        </svg>
+                    </span>
+                    <span class="tab-text">Settings</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer-card">
+                <div class="caring-hands-illustration" aria-hidden="true">
+                    <svg width="78" height="62" viewBox="0 0 90 70" fill="none">
+                        <path d="M45 45C45 45 27 33.5 27 21.5C27 15.5 31.5 11.5 36.8 11.5C40 11.5 43.2 13.3 45 16C46.8 13.3 50 11.5 53.2 11.5C58.5 11.5 63 15.5 63 21.5C63 33.5 45 45 45 45Z" fill="#e0e7ff" stroke="#6366f1" stroke-width="1.6"/>
+                        <path d="M45 35.5C45 35.5 35.5 29.3 35.5 23C35.5 20 37.8 17.8 40.5 17.8C42.2 17.8 43.8 18.7 45 20.1C46.2 18.7 47.8 17.8 49.5 17.8C52.2 17.8 54.5 20 54.5 23C54.5 29.3 45 35.5 45 35.5Z" fill="#ef4444"/>
+                        <path d="M16 32C16 44 24 55 37 59L41 52C31 48 25 40 24 30L16 32Z" fill="#c7d2fe"/>
+                        <path d="M74 32C74 44 66 55 53 59L49 52C59 48 65 40 66 30L74 32Z" fill="#c7d2fe"/>
+                    </svg>
+                </div>
+                <p class="sidebar-motto">Your Safety<br><strong>Our Priority ❤️</strong></p>
             </div>
+        </aside>
 
-            <div class="settings-grid">
+        <!-- MAIN WORKSPACE -->
+        <div class="main-shell">
 
-                <!-- SETTING 1: ALERT ESCALATION MODE -->
-                <section class="panel setting-box">
-                    <div class="panel-heading">
-                        <div>
-                            <h3>⚡ Emergency Alert Escalation Mode</h3>
-                            <p class="guardian-subtitle">Choose between Single Alert dispatch or Multi-Tier Auto-Escalation.</p>
+            <!-- TOP HEADER BAR -->
+            <header class="topbar">
+                <div class="welcome-header">
+                    <span class="welcome-wave">👋</span>
+                    <div>
+                        <h1>Welcome, <span id="welcomeName">User</span>!</h1>
+                        <p>Stay safe. We're always here to help you.</p>
+                    </div>
+                </div>
+
+                <div class="user-area">
+                    <div id="overallReadinessBadge" class="protection-status-pill active-pill">
+                        <span class="green-dot"></span>
+                        <span>Protection Active</span>
+                    </div>
+
+                    <button id="topbarSosButton" class="topbar-sos-btn" type="button" title="Instant Emergency Alert">
+                        🚨 Quick SOS
+                    </button>
+
+                    <button type="button" class="bell-btn" onclick="switchDashboardTab('tabHistory')" title="Recent SOS Alerts">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                        </svg>
+                        <span id="bellBadgeCount" class="bell-badge">0</span>
+                    </button>
+
+                    <div class="user-pill" title="Signed in as active user">
+                        <span class="user-avatar-circle" id="userAvatarInitial">U</span>
+                        <span id="dashboardUserName">User</span>
+                    </div>
+
+                    <button id="logoutButton" class="logout-btn" type="button" title="Sign out of account">
+                        Logout
+                    </button>
+                </div>
+            </header>
+
+
+            <main class="dashboard-content">
+
+                <!-- ================= TAB 1: DASHBOARD ================= -->
+                <div id="tabEmergency" class="tab-content">
+
+                    <!-- ACTIVE EMERGENCY & LIVE TRACKING PANEL (VISIBLE WHEN SOS TRIGGERED) -->
+                    <section id="activeEmergencyPanel" class="panel emergency-active-panel hidden">
+                        <div class="emergency-active-header">
+                            <div>
+                                <span class="pulse-dot"></span>
+                                <h3 id="activeEmergencyHeading">🚨 Active Emergency In Progress</h3>
+                                <p id="activeEmergencySubtitle">Live multi-channel emergency alert dispatched to guardians and responders.</p>
+                            </div>
+                            <div class="emergency-active-badges">
+                                <span id="activeEventIdBadge" class="badge-pill">Event #--</span>
+                                <span id="activeEscalationBadge" class="badge-pill tier-pill">Tier 1 Primary</span>
+                            </div>
+                        </div>
+
+                        <div class="emergency-active-grid">
+                            <div class="active-metric-card">
+                                <span class="metric-label">📍 Live GPS Stream</span>
+                                <strong id="activeBreadcrumbsCount">1 breadcrumb</strong>
+                                <small id="activeCoordinatesText">Streaming coordinates...</small>
+                            </div>
+
+                            <div class="active-metric-card">
+                                <span class="metric-label">⏱️ Escalation Status</span>
+                                <strong id="escalationStatusText">Tier 1 Notified</strong>
+                                <small id="escalationCountdownText">Single Alert Mode (Auto-escalation disabled)</small>
+                            </div>
+
+                            <div class="active-metric-card">
+                                <span class="metric-label">🛡️ Acknowledgement</span>
+                                <strong id="acknowledgementStatusText">Awaiting Response</strong>
+                                <small id="acknowledgedByText">Unacknowledged</small>
+                            </div>
+                        </div>
+
+                        <div class="emergency-active-actions">
+                            <button id="btnManualEscalate" class="btn btn-warning-action" type="button">
+                                ⚡ Escalate to Next Tier Now
+                            </button>
+                            <button id="btnAcknowledgeAlert" class="btn btn-success-action" type="button">
+                                ✅ Acknowledge / Responder On Scene
+                            </button>
+                            <a id="btnTrackingMapLink" href="#" target="_blank" class="btn btn-outline-action">
+                                🗺️ Open Live Tracking Trail
+                            </a>
+                        </div>
+                    </section>
+
+                    <!-- ROW 1: EMERGENCY HERO CARD + LIVE LOCATION CARD -->
+                    <div class="hero-row">
+
+                        <!-- LEFT HERO CARD: IN AN EMERGENCY? + GLOSSY 3D RED SOS BUTTON -->
+                        <section class="card hero-emergency-card">
+                            <div class="hero-wave-bg" aria-hidden="true"></div>
+
+                            <div class="hero-text-col">
+                                <h2>In an <span class="text-red">Emergency?</span></h2>
+                                <p>Press the SOS button for instant help</p>
+                                <button type="button" class="learn-more-btn" onclick="switchDashboardTab('tabSafety')">
+                                    <span class="book-ico">📖</span>
+                                    <span>Learn More</span>
+                                    <span>→</span>
+                                </button>
+                                <div class="hero-trigger-strip">
+                                    ✋ Gesture • 🔴 Manual • 🎤 Voice • 🚶‍♂️ Fall • ⏱️ Check-in
+                                </div>
+                            </div>
+
+                            <div class="hero-sos-col">
+                                <div class="sos-halo-outer">
+                                    <div class="sos-halo-inner">
+                                        <button
+                                            id="sosButton"
+                                            class="sos-button"
+                                            type="button"
+                                            aria-label="Activate Emergency SOS immediately"
+                                        >
+                                            <span class="sos-siren-icon" aria-hidden="true">
+                                                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                                                    <path d="M12 2v3M4.93 4.93l2.12 2.12M19.07 4.93l-2.12 2.12M7 15a5 5 0 0 1 10 0v3H7v-3zm-2 4h14v2H5v-2z"/>
+                                                </svg>
+                                            </span>
+                                            <span class="sos-main-word">SOS</span>
+                                            <small>EMERGENCY</small>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- RIGHT TOP CARD: LIVE LOCATION MAP PREVIEW -->
+                        <section class="card location-card">
+                            <div class="card-top-bar">
+                                <div class="card-title-icon">
+                                    <span class="title-ico indigo">📍</span>
+                                    <h3>Live Location</h3>
+                                </div>
+                                <span id="liveLocationPill" class="status-pill-green">
+                                    <span class="green-dot"></span>
+                                    <span id="liveLocationStatusText">Real-Time</span>
+                                </span>
+                            </div>
+
+                            <div class="map-preview-box">
+                                <!-- Clean Light Vector Map Pattern -->
+                                <svg class="map-grid-svg" viewBox="0 0 360 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                                    <rect width="360" height="190" fill="#eef1f8"/>
+                                    <path d="M0 38 L360 65 M0 95 L360 112 M0 150 L360 132 M55 0 L32 190 M135 0 L152 190 M220 0 L205 190 M295 0 L318 190" stroke="#ffffff" stroke-width="6"/>
+                                    <path d="M0 68 L360 22 M95 0 L125 190 M260 0 L248 190" stroke="#e2e8f5" stroke-width="3"/>
+                                    <rect x="75" y="45" width="44" height="32" rx="4" fill="#dfe7f6"/>
+                                    <rect x="225" y="75" width="52" height="38" rx="4" fill="#d8ecd9"/>
+                                    <rect x="148" y="122" width="46" height="28" rx="4" fill="#e5e9f6"/>
+                                </svg>
+
+                                <div class="map-pin-center">
+                                    <div class="map-tooltip" id="liveMapCoords">You are here</div>
+                                    <div class="map-blue-pulse"></div>
+                                    <div class="map-blue-dot"></div>
+                                </div>
+
+                                <div class="map-zoom-controls" aria-hidden="true">
+                                    <span>+</span>
+                                    <span>−</span>
+                                </div>
+
+                                <a id="liveMapLink" href="https://maps.google.com" target="_blank" rel="noopener" class="open-maps-pill">
+                                    <span>📍</span>
+                                    <span>Open in Maps</span>
+                                    <span>↗</span>
+                                </a>
+                            </div>
+                        </section>
+
+                    </div>
+
+                    <!-- ROW 2: 4 QUICK-JUMP ACTION CARDS -->
+                    <div class="quick-jump-grid">
+                        <button type="button" class="quick-jump-card" onclick="switchDashboardTab('tabGuardians')">
+                            <span class="qj-icon purple">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+                                </svg>
+                            </span>
+                            <div class="jump-info">
+                                <strong>Guardians &amp; Tiers</strong>
+                                <small>Manage contacts &amp; priority levels</small>
+                            </div>
+                            <span class="jump-arrow">›</span>
+                        </button>
+
+                        <button type="button" class="quick-jump-card" onclick="switchDashboardTab('tabTriggers')">
+                            <span class="qj-icon indigo">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <rect x="7" y="7" width="10" height="10" rx="2"/>
+                                    <path d="M9 2v3M15 2v3M9 19v3M15 19v3M19 9h3M19 15h3M2 9h3M2 15h3"/>
+                                </svg>
+                            </span>
+                            <div class="jump-info">
+                                <strong>AI Sensors Hub</strong>
+                                <small>Camera, gesture, voice &amp; fall trigger</small>
+                            </div>
+                            <span class="jump-arrow">›</span>
+                        </button>
+
+                        <button type="button" class="quick-jump-card" onclick="switchDashboardTab('tabSafety')">
+                            <span class="qj-icon royal">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1 14l-3.5-3.5 1.41-1.41L11 13.17l4.59-4.59L17 10l-6 6z"/>
+                                </svg>
+                            </span>
+                            <div class="jump-info">
+                                <strong>Safety Tools</strong>
+                                <small>Check-in, alerts &amp; emergency hospitals</small>
+                            </div>
+                            <span class="jump-arrow">›</span>
+                        </button>
+
+                        <button type="button" class="quick-jump-card" onclick="switchDashboardTab('tabSettings')">
+                            <span class="qj-icon violet">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+                                </svg>
+                            </span>
+                            <div class="jump-info">
+                                <strong>System Settings</strong>
+                                <small>Customize your experience</small>
+                            </div>
+                            <span class="jump-arrow">›</span>
+                        </button>
+                    </div>
+
+                    <!-- ROW 3: 3-COLUMN BOTTOM GRID (EMERGENCY CONTACTS, SOS HISTORY, SYSTEM HEALTH) -->
+                    <div class="bottom-three-grid">
+
+                        <!-- CARD 1: EMERGENCY CONTACTS PREVIEW -->
+                        <section class="card summary-card">
+                            <div class="card-top-bar">
+                                <div class="card-title-icon">
+                                    <span class="title-ico indigo">👥</span>
+                                    <h3>Emergency Contacts</h3>
+                                </div>
+                                <button type="button" class="view-all-link" onclick="switchDashboardTab('tabGuardians')">View All →</button>
+                            </div>
+
+                            <div id="dashboardContactsPreview" class="preview-list">
+                                <div class="preview-empty">Loading guardians...</div>
+                            </div>
+                        </section>
+
+                        <!-- CARD 2: SOS HISTORY PREVIEW -->
+                        <section class="card summary-card">
+                            <div class="card-top-bar">
+                                <div class="card-title-icon">
+                                    <span class="title-ico indigo">🕒</span>
+                                    <h3>SOS History</h3>
+                                </div>
+                                <button type="button" class="view-all-link" onclick="switchDashboardTab('tabHistory')">View All →</button>
+                            </div>
+
+                            <div id="dashboardHistoryPreview" class="preview-list">
+                                <div class="preview-empty">Loading recent alerts...</div>
+                            </div>
+                        </section>
+
+                        <!-- CARD 3: SYSTEM HEALTH (4 CIRCULAR RINGS) -->
+                        <section class="card health-card" aria-label="System Readiness Matrix">
+                            <div class="card-top-bar">
+                                <div class="card-title-icon">
+                                    <span class="title-ico indigo">💜</span>
+                                    <h3>System Health</h3>
+                                </div>
+                                <span id="healthAllGoodPill" class="status-pill-green">
+                                    <span class="green-dot"></span>
+                                    <span id="healthSummaryWord">All Good</span>
+                                </span>
+                            </div>
+
+                            <div class="health-rings-grid">
+                                <div class="health-ring-item">
+                                    <div class="health-circle active" id="ringGesture">
+                                        <span>📷</span>
+                                    </div>
+                                    <strong>Camera</strong>
+                                    <small id="matrixGestureStatus" class="readiness-value waiting">Initializing...</small>
+                                </div>
+
+                                <div class="health-ring-item">
+                                    <div class="health-circle active" id="ringGps">
+                                        <span>📍</span>
+                                    </div>
+                                    <strong>GPS</strong>
+                                    <small id="matrixGpsStatus" class="readiness-value waiting">Checking...</small>
+                                </div>
+
+                                <div class="health-ring-item">
+                                    <div class="health-circle active" id="ringVoice">
+                                        <span>💬</span>
+                                    </div>
+                                    <strong>Voice/SMS</strong>
+                                    <small id="matrixVoiceStatus" class="readiness-value waiting">Starting...</small>
+                                </div>
+
+                                <div class="health-ring-item">
+                                    <div class="health-circle active" id="ringContacts">
+                                        <span>📶</span>
+                                    </div>
+                                    <strong>Guardians</strong>
+                                    <small id="matrixContactsStatus" class="readiness-value waiting">Checking...</small>
+                                </div>
+                            </div>
+                        </section>
+
+                    </div>
+
+                    <!-- DIRECT DIAL NATIONAL HELPLINES STRIP -->
+                    <section class="card helplines-panel">
+                        <div class="helplines-inline-head">
+                            <strong>🚨 Quick Emergency Helplines</strong>
+                            <span>One-tap direct dial to 24/7 response services</span>
+                        </div>
+                        <div class="helpline-pills">
+                            <a href="tel:112" class="helpline-pill">🚨 Police (112 / 100)</a>
+                            <a href="tel:108" class="helpline-pill">🚑 Ambulance (108)</a>
+                            <a href="tel:1091" class="helpline-pill">🛡️ Women Helpline (1091)</a>
+                            <a href="tel:101" class="helpline-pill">🚒 Fire Service (101)</a>
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- ================= TAB 2: GUARDIANS & PRIORITY TIERS ================= -->
+                <div id="tabGuardians" class="tab-content hidden">
+
+                    <div class="dashboard-view-header">
+                        <div class="view-title-group">
+                            <h2>👥 Guardian Contacts &amp; Priority Escalation Tiers</h2>
+                            <p>Configure primary and backup guardians. Live SMS texts are dispatched with clickable Google Maps GPS pins.</p>
+                        </div>
+                        <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
+                            ← Dashboard
+                        </button>
+                    </div>
+
+                    <!-- TIER EXPLANATION CARD -->
+                    <section class="panel tier-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>💡 How Guardian Priority Tiers Work</h3>
+                                <p class="guardian-subtitle">Your contacts are organized into 3 protection rings for reliable escalation.</p>
+                            </div>
+                        </div>
+
+                        <div class="tier-columns">
+                            <div class="tier-item tier-1">
+                                <div class="tier-badge-header">
+                                    <span class="tier-pill">Tier 1 — Primary</span>
+                                    <span class="tier-when">Immediate Alert</span>
+                                </div>
+                                <p>Immediate family (Mom, Dad, Spouse). Notified instantly on any SOS trigger with full Google Maps pin via cellular SMS.</p>
+                            </div>
+
+                            <div class="tier-item tier-2">
+                                <div class="tier-badge-header">
+                                    <span class="tier-pill tier-2-pill">Tier 2 — Secondary</span>
+                                    <span class="tier-when">Escalation Alert</span>
+                                </div>
+                                <p>Close friends, roommates, or neighbors. Notified after 60s if Tier 1 does not acknowledge or on manual escalation.</p>
+                            </div>
+
+                            <div class="tier-item tier-3">
+                                <div class="tier-badge-header">
+                                    <span class="tier-pill tier-3-pill">Tier 3 — Backup</span>
+                                    <span class="tier-when">Critical Fallback</span>
+                                </div>
+                                <p>Extended emergency contacts, local doctors, or trusted supervisors for high-severity alerts.</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- CONTACTS MANAGER -->
+                    <section class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>➕ Add Emergency Contact</h3>
+                                <p class="guardian-subtitle">📲 SMS alerts sent directly to mobile phone — no app or registration required for guardians.</p>
+                            </div>
+                        </div>
+
+                        <form id="contactForm">
+                            <input
+                                type="text"
+                                id="contactName"
+                                placeholder="Guardian Name (e.g. Mom, Friend)"
+                                required
+                                maxlength="60"
+                            >
+
+                            <input
+                                type="tel"
+                                id="contactPhone"
+                                placeholder="10-digit Mobile Number (e.g. 9876543210)"
+                                required
+                                pattern="^\+?[0-9\s\-()]{10,15}$"
+                                title="Please enter a valid 10-digit mobile number"
+                            >
+
+                            <input
+                                type="text"
+                                id="contactTelegram"
+                                placeholder="Telegram Chat ID or @username (optional)"
+                            >
+
+                            <select id="contactPriority" class="contact-priority-select">
+                                <option value="1">Tier 1 — Primary (Immediate Alert)</option>
+                                <option value="2">Tier 2 — Secondary (Escalation)</option>
+                                <option value="3">Tier 3 — Backup (Critical Escalation)</option>
+                            </select>
+
+                            <button type="submit" id="addContactBtn">
+                                + Add Guardian Contact
+                            </button>
+                        </form>
+
+                        <div class="contacts-list-header">
+                            <h4>Active Guardian Roster</h4>
+                            <small>Contacts notified in an emergency</small>
+                        </div>
+
+                        <div id="contactList">
+                            <div class="empty">Loading contacts...</div>
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- ================= TAB 3: AI SENSORS & TRIGGERS ================= -->
+                <div id="tabTriggers" class="tab-content hidden">
+
+                    <div class="dashboard-view-header">
+                        <div class="view-title-group">
+                            <h2>✋ AI Sensors &amp; Emergency Triggers</h2>
+                            <p>Real-time browser vision, hands-free voice speech recognition, and fall impact sensors.</p>
+                        </div>
+                        <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
+                            ← Dashboard
+                        </button>
+                    </div>
+
+                    <!-- GESTURE GUARDIAN -->
+                    <section class="gesture-panel">
+                        <div class="section-heading">
+                            <div>
+                                <h2>✋ Gesture Guardian</h2>
+                                <p>Show an open palm to activate hands-free SOS.</p>
+                            </div>
+
+                            <span id="gestureStatus" class="gesture-status">Starting camera...</span>
+                        </div>
+
+                        <div class="camera-wrapper">
+                            <video id="cameraVideo" autoplay playsinline muted></video>
+                            <div class="camera-overlay">
+                                <div id="gestureText" class="gesture-waiting">Waiting for hand...</div>
+                            </div>
+                            <div class="camera-corner top-left"></div>
+                            <div class="camera-corner top-right"></div>
+                            <div class="camera-corner bottom-left"></div>
+                            <div class="camera-corner bottom-right"></div>
+                        </div>
+
+                        <div class="gesture-help">
+                            <strong>How it works</strong>
+                            <div class="gesture-steps">
+                                <span>1️⃣ Show your palm</span>
+                                <span>2️⃣ Keep all fingers open</span>
+                                <span>3️⃣ Hold for 2 seconds</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- VOICE SOS -->
+                    <section class="voice-panel">
+                        <div class="section-heading">
+                            <div>
+                                <h2>🎤 Voice SOS Guardian</h2>
+                                <p>Speak an emergency distress phrase to trigger hands-free SOS.</p>
+                            </div>
+
+                            <div class="voice-controls">
+                                <span id="voiceStatus" class="voice-status">Starting voice listener...</span>
+                                <button id="toggleVoiceButton" class="toggle-voice-btn" type="button">Pause Voice SOS</button>
+                            </div>
+                        </div>
+
+                        <div class="voice-telemetry">
+                            <div class="voice-transcript-wrapper">
+                                <span class="transcript-label">Live Speech Transcript:</span>
+                                <div id="voiceTranscript" class="voice-transcript">Listening for voice input...</div>
+                            </div>
+
+                            <div class="voice-phrases">
+                                <strong>Configured Emergency Phrases:</strong>
+                                <div class="phrase-tags">
+                                    <span class="phrase-tag">"SOS"</span>
+                                    <span class="phrase-tag">"Help me"</span>
+                                    <span class="phrase-tag">"Emergency"</span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- FALL & IMPACT DETECTION -->
+                    <section class="panel intelligent-card">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>🚶‍♂️ Intelligent Fall Detection</h3>
+                                <p class="intelligent-subtitle">Real-time motion &amp; acceleration spike sensor analysis</p>
+                            </div>
+                            <span id="fallSensorBadge" class="sensor-badge armed">🟢 Armed</span>
+                        </div>
+
+                        <p class="intelligent-desc">
+                            Monitors device motion for high-G impact shocks followed by immobility. Displays a 15-second audible safety prompt before automatically sounding the alarm.
+                        </p>
+
+                        <div class="intelligent-actions">
+                            <button id="btnSimulateFall" class="btn btn-simulate-fall" type="button">
+                                ⚡ Simulate / Test Fall Trigger
+                            </button>
+                            <span class="sensor-note">Works automatically via DeviceMotionEvent on supported mobile hardware</span>
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- ================= TAB 4: SAFETY TOOLS ================= -->
+                <div id="tabSafety" class="tab-content hidden">
+
+                    <div class="dashboard-view-header">
+                        <div class="view-title-group">
+                            <h2>⏱️ Personal Safety Tools &amp; Check-In</h2>
+                            <p>Proactive welfare timers, dead-man check-ins, and geo-targeted emergency service locators.</p>
+                        </div>
+                        <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
+                            ← Dashboard
+                        </button>
+                    </div>
+
+                    <!-- SAFETY CHECK-IN TIMER -->
+                    <section class="panel intelligent-card">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>⏱️ Safety Check-in Timer</h3>
+                                <p class="intelligent-subtitle">Periodic welfare check-in / dead-man's switch</p>
+                            </div>
+                            <span id="checkinStatusBadge" class="sensor-badge standby">Standby</span>
+                        </div>
+
+                        <p class="intelligent-desc">
+                            Traveling alone or in an unfamiliar area? Start a safety timer. If you don't check in before it expires, automatic multi-channel emergency SOS is sent.
+                        </p>
+
+                        <div id="checkinSetupBox" class="checkin-setup-box">
+                            <div class="checkin-inputs">
+                                <select id="checkinDuration" class="checkin-select">
+                                    <option value="15">15 Minutes (Short Walk)</option>
+                                    <option value="30">30 Minutes (Commute)</option>
+                                    <option value="60">1 Hour (Evening Trip)</option>
+                                    <option value="120">2 Hours (Long Trip)</option>
+                                </select>
+                                <input
+                                    type="text"
+                                    id="checkinNote"
+                                    class="checkin-note-input"
+                                    placeholder="Optional note (e.g. Walking home from metro)"
+                                    maxlength="120"
+                                >
+                            </div>
+                            <button id="btnStartCheckin" class="btn btn-checkin-start" type="button">
+                                ⏱️ Start Safety Timer
+                            </button>
+                        </div>
+
+                        <div id="checkinActiveBox" class="checkin-active-box hidden">
+                            <div class="checkin-timer-display">
+                                <span class="timer-clock">⏱️</span>
+                                <span id="checkinTimeRemaining" class="timer-numbers">15:00</span>
+                            </div>
+                            <p id="checkinActiveNote" class="checkin-active-note">Note: Walking home</p>
+                            <div class="checkin-active-actions">
+                                <button id="btnConfirmSafe" class="btn btn-confirm-safe" type="button">
+                                    ✅ I Am Safe (Check In)
+                                </button>
+                                <button id="btnCancelCheckin" class="btn btn-cancel-checkin" type="button">
+                                    Cancel Timer
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- NEARBY EMERGENCY SERVICES -->
+                    <section class="panel intelligent-card">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>🏥 Nearby Medical &amp; Police Services</h3>
+                                <p class="intelligent-subtitle">Geo-targeted hospital and police station locator via GPS</p>
+                            </div>
+                        </div>
+
+                        <div class="nearby-search-actions">
+                            <button id="btnNearbyHospitals" class="btn btn-nearby-resource" type="button">
+                                🏥 Find Nearby Hospitals
+                            </button>
+                            <button id="btnNearbyPolice" class="btn btn-nearby-resource" type="button">
+                                🚓 Find Nearby Police Stations
+                            </button>
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- ================= TAB 5: INCIDENT HISTORY ================= -->
+                <div id="tabHistory" class="tab-content hidden">
+
+                    <div class="dashboard-view-header">
+                        <div class="view-title-group">
+                            <h2>📜 SOS Incident History &amp; Audit Logs</h2>
+                            <p>Complete chronological audit trail of all triggered distress signals, GPS coordinates, and delivery statuses.</p>
+                        </div>
+                        <div class="header-action-group">
+                            <button id="btnRefreshHistory" class="btn-header-action" type="button" title="Refresh Incident Logs">
+                                🔄 Refresh
+                            </button>
+                            <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
+                                ← Dashboard
+                            </button>
                         </div>
                     </div>
 
-                    <div class="setting-main">
-                        <div class="setting-text">
-                            <strong>Repeat Alert Auto-Escalation</strong>
-                            <p id="escalationSettingDesc">
-                                Currently: <b>Disabled (Single Alert Mode)</b>. When disabled, SOS Guardian dispatches exactly ONE urgent SMS with your Google Maps location to your primary guardians. No repeat messages will be sent.
+                    <section class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Recent Emergency Events</h3>
+                                <p class="guardian-subtitle">Click "Open Location" on any incident to view the exact Google Maps GPS pin dispatched.</p>
+                            </div>
+                        </div>
+
+                        <div id="historyList">
+                            <div class="empty">Loading history...</div>
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- ================= TAB 6: SETTINGS & SYSTEM GATEWAY ================= -->
+                <div id="tabSettings" class="tab-content hidden">
+
+                    <div class="dashboard-view-header">
+                        <div class="view-title-group">
+                            <h2>⚙️ System Settings &amp; Gateway Diagnostics</h2>
+                            <p>Cellular SMS dispatch configuration, alert escalation policies, siren alarm test, and system telemetry.</p>
+                        </div>
+                        <button type="button" class="back-to-emergency-btn" onclick="switchDashboardTab('tabEmergency')">
+                            ← Dashboard
+                        </button>
+                    </div>
+
+                    <div class="settings-grid">
+
+                        <!-- SETTING 1: ALERT ESCALATION MODE -->
+                        <section class="panel setting-box">
+                            <div class="panel-heading">
+                                <div>
+                                    <h3>⚡ Emergency Alert Escalation Mode</h3>
+                                    <p class="guardian-subtitle">Choose between Single Alert dispatch or Multi-Tier Auto-Escalation.</p>
+                                </div>
+                            </div>
+
+                            <div class="setting-main">
+                                <div class="setting-text">
+                                    <strong>Repeat Alert Auto-Escalation</strong>
+                                    <p id="escalationSettingDesc">
+                                        Currently: <b>Disabled (Single Alert Mode)</b>. When disabled, SOS Guardian dispatches exactly ONE urgent SMS with your Google Maps location to your primary guardians. No repeat messages will be sent.
+                                    </p>
+                                </div>
+                                <div class="setting-control">
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="toggleAutoEscalation">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="settings-tip">
+                                💡 <b>Tip:</b> If you only want 1 message sent to your contacts, keep this switch OFF (Single Alert Mode). Turn it ON only if you want the system to automatically page backup contacts (Tier 2 and Tier 3) if you don't respond within 60 seconds.
+                            </div>
+                        </section>
+
+                        <!-- SETTING 2: CELLULAR SMS GATEWAY (httpSMS) -->
+                        <section class="panel setting-box">
+                            <div class="panel-heading">
+                                <div>
+                                    <h3>📱 Cellular SMS Gateway (httpSMS)</h3>
+                                    <p class="guardian-subtitle">Direct mobile carrier dispatch via Android phone gateway.</p>
+                                </div>
+                                <span class="status-chip online">🟢 Gateway Active</span>
+                            </div>
+
+                            <div class="gateway-details">
+                                <div class="detail-row">
+                                    <span class="detail-label">SMS Provider:</span>
+                                    <strong class="detail-val">httpSMS Cellular Gateway</strong>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Delivery Mechanism:</span>
+                                    <strong class="detail-val">Direct GSM Cellular Network (Live SMS)</strong>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Location Format:</span>
+                                    <strong class="detail-val">Clickable Google Maps GPS Link</strong>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- SETTING 3: TELEGRAM EMERGENCY GATEWAY -->
+                        <section class="panel setting-box">
+                            <div class="panel-heading">
+                                <div>
+                                    <h3>✈️ Telegram Notification Gateway</h3>
+                                    <p class="guardian-subtitle">High-speed instant messaging backup for emergency contacts.</p>
+                                </div>
+                                <span class="status-chip online">🟢 Bot Active</span>
+                            </div>
+
+                            <div class="gateway-details">
+                                <div class="detail-row">
+                                    <span class="detail-label">Bot Handle:</span>
+                                    <strong class="detail-val">@SOSGuardian_Bot</strong>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Broadcast Mode:</span>
+                                    <strong class="detail-val">Instant Push Notification with Coordinates</strong>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- SETTING 4: EMERGENCY AUDIO SIREN -->
+                        <section class="panel setting-box">
+                            <div class="panel-heading">
+                                <div>
+                                    <h3>🔊 Emergency Audio Siren (90dB Alarm)</h3>
+                                    <p class="guardian-subtitle">High-intensity acoustic distress alarm to deter attackers and attract help.</p>
+                                </div>
+                            </div>
+
+                            <p class="intelligent-desc">
+                                Test the browser-synthesized emergency warble siren. Sounds an alternating dual-tone acoustic alarm through your device speakers.
                             </p>
-                        </div>
-                        <div class="setting-control">
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="toggleAutoEscalation">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
+
+                            <div class="siren-actions">
+                                <button id="btnPlaySiren" class="btn btn-siren-test" type="button">
+                                    🔊 Sound 90dB Siren Alarm
+                                </button>
+                                <button id="btnStopSiren" class="btn btn-siren-stop hidden" type="button">
+                                    ⏹️ Silence Siren Alarm
+                                </button>
+                            </div>
+                        </section>
+
+                        <!-- SETTING 5: SYSTEM & USER TELEMETRY -->
+                        <section class="panel setting-box">
+                            <div class="panel-heading">
+                                <div>
+                                    <h3>🛡️ Account &amp; System Telemetry</h3>
+                                    <p class="guardian-subtitle">SOS Guardian Core Enterprise Engine</p>
+                                </div>
+                            </div>
+
+                            <div class="gateway-details">
+                                <div class="detail-row">
+                                    <span class="detail-label">User Account:</span>
+                                    <strong id="settingsUserEmail" class="detail-val">user</strong>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Engine Version:</span>
+                                    <strong class="detail-val">v2.4 (Enterprise Production)</strong>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Database Mode:</span>
+                                    <strong class="detail-val">SQLite 3 WAL (Write-Ahead Logging)</strong>
+                                </div>
+                            </div>
+                        </section>
+
                     </div>
 
-                    <div class="settings-tip">
-                        💡 <b>Tip:</b> If you only want 1 message sent to your contacts, keep this switch OFF (Single Alert Mode). Turn it ON only if you want the system to automatically page backup contacts (Tier 2 and Tier 3) if you don't respond within 60 seconds.
-                    </div>
-                </section>
+                </div>
 
-                <!-- SETTING 2: CELLULAR SMS GATEWAY (httpSMS) -->
-                <section class="panel setting-box">
-                    <div class="panel-heading">
-                        <div>
-                            <h3>📱 Cellular SMS Gateway (httpSMS)</h3>
-                            <p class="guardian-subtitle">Direct mobile carrier dispatch via Android phone gateway.</p>
-                        </div>
-                        <span class="status-chip online">🟢 Gateway Active</span>
-                    </div>
+            </main>
 
-                    <div class="gateway-details">
-                        <div class="detail-row">
-                            <span class="detail-label">SMS Provider:</span>
-                            <strong class="detail-val">httpSMS Cellular Gateway</strong>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Sender Phone (SIM):</span>
-                            <strong class="detail-val">+916363703957 (Primary Gateway)</strong>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Delivery Mechanism:</span>
-                            <strong class="detail-val">Direct GSM Cellular Network (Live SMS)</strong>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Location Format:</span>
-                            <strong class="detail-val">Clickable Google Maps GPS Link</strong>
-                        </div>
-                    </div>
-                </section>
+            <!-- BOTTOM FOOTER BAR (EXACT MATCH TO REFERENCE) -->
+            <footer class="app-footer">
+                <div class="footer-left">
+                    <span class="footer-pulse-icon">📈</span>
+                    <strong>SOS Guardian</strong>
+                    <span class="footer-sep">|</span>
+                    <span>Intelligent Emergency Response System</span>
+                </div>
+                <div class="footer-right">
+                    <span>Together for a Safer Tomorrow</span>
+                    <span class="footer-heart">🤍</span>
+                </div>
+            </footer>
 
-                <!-- SETTING 3: TELEGRAM EMERGENCY GATEWAY -->
-                <section class="panel setting-box">
-                    <div class="panel-heading">
-                        <div>
-                            <h3>✈️ Telegram Notification Gateway</h3>
-                            <p class="guardian-subtitle">High-speed instant messaging backup for emergency contacts.</p>
-                        </div>
-                        <span class="status-chip online">🟢 Bot Active</span>
-                    </div>
+        </div><!-- /.main-shell -->
 
-                    <div class="gateway-details">
-                        <div class="detail-row">
-                            <span class="detail-label">Bot Handle:</span>
-                            <strong class="detail-val">@SOSGuardian_Bot</strong>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Broadcast Mode:</span>
-                            <strong class="detail-val">Instant Push Notification with Coordinates</strong>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- SETTING 4: EMERGENCY AUDIO SIREN -->
-                <section class="panel setting-box">
-                    <div class="panel-heading">
-                        <div>
-                            <h3>🔊 Emergency Audio Siren (90dB Alarm)</h3>
-                            <p class="guardian-subtitle">High-intensity acoustic distress alarm to deter attackers and attract help.</p>
-                        </div>
-                    </div>
-
-                    <p class="intelligent-desc">
-                        Test the browser-synthesized emergency warble siren. Sounds an alternating dual-tone acoustic alarm through your device speakers.
-                    </p>
-
-                    <div class="siren-actions">
-                        <button id="btnPlaySiren" class="btn btn-siren-test" type="button">
-                            🔊 Sound 90dB Siren Alarm
-                        </button>
-                        <button id="btnStopSiren" class="btn btn-siren-stop hidden" type="button">
-                            ⏹️ Silence Siren Alarm
-                        </button>
-                    </div>
-                </section>
-
-                <!-- SETTING 5: SYSTEM & USER TELEMETRY -->
-                <section class="panel setting-box">
-                    <div class="panel-heading">
-                        <div>
-                            <h3>🛡️ Account & System Telemetry</h3>
-                            <p class="guardian-subtitle">SOS Guardian Core Enterprise Engine</p>
-                        </div>
-                    </div>
-
-                    <div class="gateway-details">
-                        <div class="detail-row">
-                            <span class="detail-label">User Account:</span>
-                            <strong id="settingsUserEmail" class="detail-val">jyothish</strong>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Engine Version:</span>
-                            <strong class="detail-val">v2.4 (Enterprise Production)</strong>
-                        </div>
-                        <div class="detail-row">
-                            <span class="detail-label">Database Mode:</span>
-                            <strong class="detail-val">SQLite 3 WAL (Write-Ahead Logging)</strong>
-                        </div>
-                    </div>
-                </section>
-
-            </div>
-
-        </div>
-
-    </main>
+    </div><!-- /.app-shell -->
 
 </section>
 
 
-<!-- ================= COUNTDOWN ================= -->
+<!-- ================= COUNTDOWN MODAL ================= -->
 
-<div
-    id="countdownModal"
-    class="modal-overlay hidden"
->
-
+<div id="countdownModal" class="modal-overlay hidden">
     <div class="modal">
-
-        <div class="warning-icon">
-            🚨
-        </div>
-
+        <div class="warning-icon">🚨</div>
         <h2>SOS ACTIVATION</h2>
-
-        <p>
-            Emergency SOS will be triggered in
-        </p>
-
-        <div
-            id="countdownNumber"
-            class="countdown"
-        >
-            5
-        </div>
-
-        <p class="cancel-text">
-            Cancel if this was accidental.
-        </p>
-
-        <button
-            id="cancelSosButton"
-            class="cancel-btn"
-            type="button"
-            aria-label="Cancel Emergency Countdown"
-        >
+        <p>Emergency SOS will be triggered in</p>
+        <div id="countdownNumber" class="countdown">5</div>
+        <p class="cancel-text">Cancel if this was accidental.</p>
+        <button id="cancelSosButton" class="cancel-btn" type="button" aria-label="Cancel Emergency Countdown">
             CANCEL
         </button>
-
     </div>
-
 </div>
 
 
-<!-- ================= PHASE 6: FALL CONFIRMATION MODAL ================= -->
+<!-- ================= FALL CONFIRMATION MODAL ================= -->
 
-<div
-    id="fallModal"
-    class="modal-overlay hidden"
->
+<div id="fallModal" class="modal-overlay hidden">
     <div class="modal fall-modal">
-        <div class="warning-icon fall-pulse">
-            ⚠️
-        </div>
-
+        <div class="warning-icon fall-pulse">⚠️</div>
         <h2>POTENTIAL FALL DETECTED!</h2>
-
         <p class="fall-prompt">
             A sudden impact or rapid fall movement was detected.
             Are you injured or in need of emergency assistance?
@@ -1070,30 +1154,15 @@
 
         <div class="fall-countdown-wrapper">
             <p>Automatic emergency SOS dispatch in:</p>
-            <div
-                id="fallCountdownNumber"
-                class="countdown fall-counter"
-            >
-                15
-            </div>
+            <div id="fallCountdownNumber" class="countdown fall-counter">15</div>
             <p class="fall-subtext">If you are safe, press "I Am OK" immediately.</p>
         </div>
 
         <div class="fall-modal-actions">
-            <button
-                id="btnFallCancel"
-                class="btn btn-fall-cancel"
-                type="button"
-                aria-label="Cancel Fall Alert, I Am OK"
-            >
+            <button id="btnFallCancel" class="btn btn-fall-cancel" type="button" aria-label="Cancel Fall Alert, I Am OK">
                 ✅ I AM OK (CANCEL)
             </button>
-            <button
-                id="btnFallSosNow"
-                class="btn btn-fall-sos"
-                type="button"
-                aria-label="Confirm Fall, Send Emergency SOS Now"
-            >
+            <button id="btnFallSosNow" class="btn btn-fall-sos" type="button" aria-label="Confirm Fall, Send Emergency SOS Now">
                 🚨 I NEED HELP (SOS NOW)
             </button>
         </div>
