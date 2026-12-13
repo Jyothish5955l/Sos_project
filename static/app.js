@@ -891,6 +891,8 @@ function showDashboard() {
 
     updateReadinessUI();
 
+    startActiveAlertPolling();
+
     if (window.switchDashboardTab) {
         window.switchDashboardTab("tabEmergency");
     }
@@ -2883,13 +2885,16 @@ async function loadHistory() {
                     const dt = new Date(ev.created_at).toLocaleString([], {
                         month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
                     });
-                    return `
+                        const hwSubtitle = ev.device_id
+                            ? ` • ${escapeHtml(ev.device_id)}${ev.accel_reading !== null && ev.accel_reading !== undefined ? ` (${Number(ev.accel_reading).toFixed(2)} m/s²)` : ""}`
+                            : "";
+                        return `
                         <div class="preview-row">
                             <div class="preview-row-left">
                                 <span class="preview-event-ico ${icoCls}">${ico}</span>
                                 <div class="preview-row-text">
                                     <strong>${label}</strong>
-                                    <small>${escapeHtml(dt)}</small>
+                                    <small>${escapeHtml(dt)}${hwSubtitle}</small>
                                 </div>
                             </div>
                             <span class="preview-tag ${tagCls}">${tag}</span>
@@ -2950,6 +2955,10 @@ async function loadHistory() {
                                    </div>`
                                 : "";
 
+                        const hwInfoHtml = event.device_id
+                            ? `<br>Hardware: <strong>${escapeHtml(event.device_id)}</strong>${event.hardware_trigger ? ` (${escapeHtml(event.hardware_trigger)})` : ""}${event.accel_reading !== null && event.accel_reading !== undefined ? ` • Accel: <strong>${Number(event.accel_reading).toFixed(2)} m/s²</strong>` : ""}`
+                            : "";
+
                         return `
 
                         <div class="history-item">
@@ -2967,6 +2976,7 @@ async function loadHistory() {
                                 ${escapeHtml(
                                     event.trigger_type
                                 )}
+                                ${hwInfoHtml}
 
                                 <br>
 
@@ -3045,6 +3055,7 @@ if (logoutButton) {
 
 
             stopVoiceSOS();
+            stopActiveAlertPolling();
 
 
             if (cameraStream) {
@@ -3228,6 +3239,23 @@ function activateLiveEmergencyDashboard(eventId, eventData, trackingUrl) {
 
     const panel = document.getElementById("activeEmergencyPanel");
     if (panel) panel.classList.remove("hidden");
+
+    const headingEl = document.getElementById("activeEmergencyHeading");
+    const subtitleEl = document.getElementById("activeEmergencySubtitle");
+    if (eventData?.device_id) {
+        const accelTxt = (eventData.accel_reading !== null && eventData.accel_reading !== undefined)
+            ? ` • Accel: ${Number(eventData.accel_reading).toFixed(2)} m/s²`
+            : "";
+        if (headingEl) {
+            headingEl.textContent = `🚨 Hardware SOS Alert (${eventData.device_id})`;
+        }
+        if (subtitleEl) {
+            subtitleEl.textContent = `Trigger: ${eventData.hardware_trigger || eventData.trigger_type || "HARDWARE_SOS"}${accelTxt} — Alerts dispatched to guardians.`;
+        }
+    } else {
+        if (headingEl) headingEl.textContent = "🚨 Active Emergency In Progress";
+        if (subtitleEl) subtitleEl.textContent = "Live multi-channel emergency alert dispatched to guardians and responders.";
+    }
 
     const idBadge = document.getElementById("activeEventIdBadge");
     if (idBadge) idBadge.textContent = `Event #${eventId}`;
@@ -3821,4 +3849,44 @@ if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", setupDashboardTabs);
 } else {
     setupDashboardTabs();
+}
+
+/* ============================================================
+   ACTIVE ALERT POLLING (SURFACES HARDWARE ESP32 SOS ALERTS)
+   ============================================================ */
+
+let activeAlertPollInterval = null;
+let lastSeenPolledEventId = null;
+
+async function pollActiveSosAlerts() {
+    if (!currentUser) return;
+    try {
+        const res = await fetch("/api/sos/active");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.active && data.event && data.event.id) {
+            const ev = data.event;
+            if (ev.id !== activeEmergencyId && ev.id !== lastSeenPolledEventId) {
+                lastSeenPolledEventId = ev.id;
+                loadHistory();
+                activateLiveEmergencyDashboard(ev.id, ev, `/api/sos/${ev.id}/tracking`);
+            }
+        }
+    } catch (err) {
+        // Ignore transient network polling errors
+    }
+}
+
+function startActiveAlertPolling() {
+    stopActiveAlertPolling();
+    pollActiveSosAlerts();
+    activeAlertPollInterval = setInterval(pollActiveSosAlerts, 6000);
+}
+
+function stopActiveAlertPolling() {
+    if (activeAlertPollInterval) {
+        clearInterval(activeAlertPollInterval);
+        activeAlertPollInterval = null;
+    }
+    lastSeenPolledEventId = null;
 }

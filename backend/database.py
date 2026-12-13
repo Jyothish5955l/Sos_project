@@ -273,7 +273,7 @@ def initialize_database():
     if "priority" not in curr_contact_cols:
         cursor.execute("ALTER TABLE emergency_contacts ADD COLUMN priority INTEGER DEFAULT 1")
 
-    # 2. Add escalation & acknowledgement tracking to sos_events
+    # 2. Add escalation, acknowledgement & hardware telemetry tracking to sos_events
     cursor.execute("PRAGMA table_info(sos_events)")
     curr_sos_cols = [c["name"] for c in cursor.fetchall()]
     if "escalation_level" not in curr_sos_cols:
@@ -282,6 +282,12 @@ def initialize_database():
         cursor.execute("ALTER TABLE sos_events ADD COLUMN acknowledged_at TIMESTAMP")
     if "acknowledged_by" not in curr_sos_cols:
         cursor.execute("ALTER TABLE sos_events ADD COLUMN acknowledged_by TEXT")
+    if "device_id" not in curr_sos_cols:
+        cursor.execute("ALTER TABLE sos_events ADD COLUMN device_id TEXT")
+    if "accel_reading" not in curr_sos_cols:
+        cursor.execute("ALTER TABLE sos_events ADD COLUMN accel_reading REAL")
+    if "hardware_trigger" not in curr_sos_cols:
+        cursor.execute("ALTER TABLE sos_events ADD COLUMN hardware_trigger TEXT")
 
     # 3. Create sos_location_breadcrumbs table for continuous live tracking
     cursor.execute("""
@@ -603,40 +609,48 @@ def create_sos_event(
     longitude,
     maps_url,
     trigger_type,
-    status
+    status,
+    device_id=None,
+    accel_reading=None,
+    hardware_trigger=None
 ):
 
     connection = get_connection()
+    try:
+        cursor = connection.cursor()
 
-    cursor = connection.cursor()
+        cursor.execute("""
+            INSERT INTO sos_events (
+                user_id,
+                latitude,
+                longitude,
+                maps_url,
+                trigger_type,
+                status,
+                device_id,
+                accel_reading,
+                hardware_trigger
+            )
 
-    cursor.execute("""
-        INSERT INTO sos_events (
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
             user_id,
             latitude,
             longitude,
             maps_url,
             trigger_type,
-            status
-        )
+            status,
+            device_id,
+            accel_reading,
+            hardware_trigger
+        ))
 
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (
-        user_id,
-        latitude,
-        longitude,
-        maps_url,
-        trigger_type,
-        status
-    ))
+        connection.commit()
 
-    connection.commit()
-
-    event_id = cursor.lastrowid
-
-    connection.close()
-
-    return event_id
+        event_id = cursor.lastrowid
+        return event_id
+    finally:
+        connection.close()
 
 
 def update_sos_event_status(sos_event_id, status):
@@ -753,6 +767,11 @@ def get_sos_events(user_id, include_notifications=True):
             maps_url,
             trigger_type,
             status,
+            device_id,
+            accel_reading,
+            hardware_trigger,
+            acknowledged_at,
+            acknowledged_by,
             created_at
 
         FROM sos_events
@@ -921,17 +940,124 @@ def get_breadcrumbs(sos_event_id):
 def get_sos_event_by_id(sos_event_id):
     """Get single SOS event details with acknowledgement & escalation info."""
     connection = get_connection()
-    cursor = connection.cursor()
-    cursor.execute("""
-        SELECT id, user_id, latitude, longitude, maps_url, trigger_type, status,
-               COALESCE(escalation_level, 1) AS escalation_level,
-               acknowledged_at, acknowledged_by, created_at
-        FROM sos_events
-        WHERE id = ?
-    """, (sos_event_id,))
-    row = cursor.fetchone()
-    connection.close()
-    return dict(row) if row else None
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT id, user_id, latitude, longitude, maps_url, trigger_type, status,
+                   COALESCE(escalation_level, 1) AS escalation_level,
+                   acknowledged_at, acknowledged_by,
+                   device_id, accel_reading, hardware_trigger, created_at
+            FROM sos_events
+            WHERE id = ?
+        """, (sos_event_id,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def get_hardware_target_user_id(explicit_user_id=None, explicit_email=None):
+    """
+    Resolve the user account that owns an incoming unauthenticated ESP32 hardware SOS trigger.
+    Priority:
+      1. Explicit user_id or HARDWARE_USER_ID env var
+      2. Explicit email or HARDWARE_USER_EMAIL env var
+      3. Non-test user with configured emergency contacts (preferring primary/latest real user)
+      4. Any user with emergency contacts
+      5. Earliest registered user (or None if database has no users)
+    """
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+
+        candidate_uid = explicit_user_id or os.getenv("HARDWARE_USER_ID")
+        if candidate_uid is not None and str(candidate_uid).strip().isdigit():
+            cursor.execute("SELECT id FROM users WHERE id = ? LIMIT 1", (int(candidate_uid),))
+            row = cursor.fetchone()
+            if row:
+                return row["id"]
+
+        candidate_email = (explicit_email or os.getenv("HARDWARE_USER_EMAIL") or "").strip()
+        if candidate_email:
+            cursor.execute("SELECT id FROM users WHERE email = ? LIMIT 1", (candidate_email,))
+            row = cursor.fetchone()
+            if row:
+                return row["id"]
+
+        cursor.execute("""
+            SELECT u.id
+            FROM users u
+            INNER JOIN emergency_contacts ec ON ec.user_id = u.id
+            WHERE u.email NOT LIKE '%@sosguardian.local'
+              AND u.email NOT LIKE '%@example.com'
+              AND u.email NOT LIKE '%@test.com'
+            GROUP BY u.id
+            ORDER BY MAX(ec.id) DESC
+            LIMIT 1
+        """)
+        row = cursor.fetchone()
+        if row:
+            return row["id"]
+
+        cursor.execute("""
+            SELECT user_id
+            FROM emergency_contacts
+            WHERE user_id IS NOT NULL
+            ORDER BY id DESC
+            LIMIT 1
+        """)
+        row = cursor.fetchone()
+        if row:
+            return row["user_id"]
+
+        cursor.execute("SELECT id FROM users ORDER BY id ASC LIMIT 1")
+        row = cursor.fetchone()
+        return row["id"] if row else None
+    finally:
+        connection.close()
+
+
+def get_recent_active_sos_event(user_id=None, max_age_minutes=30):
+    """
+    Fetch the latest unacknowledged SOS event (for dashboard active alert polling),
+    including recent hardware-triggered alerts.
+    """
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cutoff = f"-{int(max_age_minutes)} minutes"
+        if user_id is not None:
+            cursor.execute("""
+                SELECT id, user_id, latitude, longitude, maps_url, trigger_type, status,
+                       COALESCE(escalation_level, 1) AS escalation_level,
+                       acknowledged_at, acknowledged_by,
+                       device_id, accel_reading, hardware_trigger, created_at
+                FROM sos_events
+                WHERE (user_id = ? OR device_id IS NOT NULL)
+                  AND status != 'acknowledged'
+                  AND acknowledged_at IS NULL
+                  AND created_at >= datetime('now', ?)
+                ORDER BY id DESC
+                LIMIT 1
+            """, (user_id, cutoff))
+        else:
+            cursor.execute("""
+                SELECT id, user_id, latitude, longitude, maps_url, trigger_type, status,
+                       COALESCE(escalation_level, 1) AS escalation_level,
+                       acknowledged_at, acknowledged_by,
+                       device_id, accel_reading, hardware_trigger, created_at
+                FROM sos_events
+                WHERE device_id IS NOT NULL
+                  AND status != 'acknowledged'
+                  AND acknowledged_at IS NULL
+                  AND created_at >= datetime('now', ?)
+                ORDER BY id DESC
+                LIMIT 1
+            """, (cutoff,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
 
 
 def acknowledge_sos_event(sos_event_id, acknowledged_by="Guardian"):

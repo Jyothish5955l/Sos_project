@@ -4,6 +4,7 @@ Dispatches emergency alerts via Telegram Bot API with markdown/HTML formatting.
 """
 
 import os
+import html
 import json
 import urllib.request
 import urllib.parse
@@ -156,13 +157,34 @@ class TelegramProvider:
             }
 
     @staticmethod
-    def format_emergency_message(user_name, trigger_type, latitude, longitude, maps_url):
+    def format_emergency_message(
+        user_name,
+        trigger_type,
+        latitude,
+        longitude,
+        maps_url,
+        hardware_info=None
+    ):
         """Format an emergency distress message with HTML formatting."""
-        trigger_display = {
-            "manual": "🔴 Manual SOS Button",
-            "hand_gesture": "✋ Open-Palm Hand Gesture",
-            "voice": "🎤 Voice Command"
-        }.get(trigger_type, f"⚡ {trigger_type.upper()}")
+        if hardware_info:
+            device = html.escape(str(hardware_info.get("device") or "ESP32-HARDWARE"))
+            hw_trigger = html.escape(str(hardware_info.get("trigger") or trigger_type))
+            accel = hardware_info.get("accel")
+            accel_str = f"{accel:.2f} m/s²" if isinstance(accel, (int, float)) else "N/A"
+            timestamp = html.escape(str(hardware_info.get("timestamp") or "N/A"))
+            trigger_display = f"⚡ {hw_trigger}"
+            hardware_block = (
+                f"<b>📟 Hardware Device:</b> <code>{device}</code>\n"
+                f"<b>📈 Acceleration:</b> <code>{accel_str}</code>\n"
+                f"<b>🕒 Server Timestamp:</b> <code>{timestamp}</code>\n"
+            )
+        else:
+            trigger_display = {
+                "manual": "🔴 Manual SOS Button",
+                "hand_gesture": "✋ Open-Palm Hand Gesture",
+                "voice": "🎤 Voice Command"
+            }.get(trigger_type, f"⚡ {trigger_type.upper()}")
+            hardware_block = ""
 
         if maps_url and latitude is not None and longitude is not None:
             location_block = (
@@ -176,10 +198,13 @@ class TelegramProvider:
                 f'<i>⚠️ Location unavailable (GPS disabled or signal lost)</i>'
             )
 
+        safe_user = html.escape(str(user_name))
+
         return (
             f"🚨 <b>SOS EMERGENCY ALERT!</b>\n\n"
-            f"<b>Distress Signal From:</b> {user_name}\n"
-            f"<b>Trigger Modality:</b> {trigger_display}\n\n"
+            f"<b>Distress Signal From:</b> {safe_user}\n"
+            f"<b>Trigger Modality:</b> {trigger_display}\n"
+            f"{hardware_block}\n"
             f"{location_block}\n\n"
             f"⚠️ <b>Action Required:</b> Please check on this person immediately or contact emergency responders!"
         )

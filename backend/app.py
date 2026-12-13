@@ -1,7 +1,8 @@
 import os
 import sys
 import re
-from datetime import datetime, timedelta
+import math
+from datetime import datetime, timedelta, timezone
 
 # Ensure backend directory is in sys.path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -41,7 +42,9 @@ from database import (
     create_safety_checkin,
     get_active_safety_checkin,
     complete_safety_checkin,
-    get_contacts_by_priority
+    get_contacts_by_priority,
+    get_hardware_target_user_id,
+    get_recent_active_sos_event
 )
 
 from notifications import notification_service
@@ -1020,53 +1023,217 @@ def test_contact_notification(
 # SOS
 # ============================================================
 
+def _parse_sos_coordinates(data):
+    """Parse optional latitude/longitude from SOS payloads with bounds validation."""
+    latitude = data.get("latitude")
+    longitude = data.get("longitude")
+    has_location = False
+
+    if latitude is not None and longitude is not None:
+        try:
+            lat_float = float(latitude)
+            lng_float = float(longitude)
+
+            if -90 <= lat_float <= 90 and -180 <= lng_float <= 180 and math.isfinite(lat_float) and math.isfinite(lng_float):
+                latitude = lat_float
+                longitude = lng_float
+                has_location = True
+            else:
+                latitude = None
+                longitude = None
+        except (ValueError, TypeError):
+            latitude = None
+            longitude = None
+    else:
+        latitude = None
+        longitude = None
+
+    if has_location:
+        maps_url = f"https://www.google.com/maps?q={latitude},{longitude}"
+    else:
+        maps_url = None
+
+    return latitude, longitude, has_location, maps_url
+
+
+def _handle_hardware_sos(data):
+    """
+    Process an ESP32 / hardware SOS JSON payload:
+      {"device": "ESP32-SOS-01", "trigger": "FALL_DETECTED" | "MANUAL_BUTTON", "accel": 24.50}
+    Exempt from login/session cookies and CSRF checks; handles missing/optional fields gracefully.
+    """
+    raw_device = data.get("device")
+    device = str(raw_device).strip()[:80] if raw_device is not None and str(raw_device).strip() else "ESP32-HARDWARE"
+
+    rate_resp = check_rate_limit(f"hw_sos:{device}", max_requests=20, window_seconds=60)
+    if rate_resp:
+        return rate_resp
+
+    raw_trigger = data.get("trigger") if data.get("trigger") is not None else data.get("trigger_type")
+    hw_trigger = str(raw_trigger).strip().upper()[:64] if raw_trigger is not None and str(raw_trigger).strip() else "HARDWARE_SOS"
+
+    if "FALL" in hw_trigger:
+        db_trigger_type = "fall_detection"
+    elif "MANUAL" in hw_trigger or "BUTTON" in hw_trigger:
+        db_trigger_type = "manual"
+    else:
+        db_trigger_type = "hardware_sos"
+
+    raw_accel = data.get("accel")
+    accel = None
+    if raw_accel is not None and str(raw_accel).strip() != "":
+        try:
+            accel_val = float(raw_accel)
+            if math.isfinite(accel_val):
+                accel = round(accel_val, 4)
+        except (ValueError, TypeError):
+            accel = None
+
+    latitude, longitude, has_location, maps_url = _parse_sos_coordinates(data)
+    server_timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+    target_user_id = session.get("user_id") or get_hardware_target_user_id(
+        explicit_user_id=data.get("user_id"),
+        explicit_email=data.get("email")
+    )
+
+    event_id = create_sos_event(
+        target_user_id,
+        latitude,
+        longitude,
+        maps_url,
+        db_trigger_type,
+        "received",
+        device_id=device,
+        accel_reading=accel,
+        hardware_trigger=hw_trigger
+    )
+
+    if has_location:
+        try:
+            add_breadcrumb(
+                event_id,
+                latitude,
+                longitude,
+                accuracy=data.get("accuracy"),
+                speed=data.get("speed")
+            )
+        except Exception as e_bc:
+            print(f"Initial breadcrumb error: {e_bc}")
+
+    contacts = get_contacts(target_user_id) if target_user_id is not None else []
+    user = get_user_by_id(target_user_id) if target_user_id is not None else None
+    user_name = user["name"] if user else f"Hardware Device ({device})"
+
+    hardware_info = {
+        "device": device,
+        "trigger": hw_trigger,
+        "accel": accel,
+        "timestamp": server_timestamp
+    }
+
+    delivery_report = notification_service.send_emergency_alerts(
+        sos_event_id=event_id,
+        user_name=user_name,
+        trigger_type=db_trigger_type,
+        latitude=latitude,
+        longitude=longitude,
+        maps_url=maps_url,
+        contacts=contacts,
+        hardware_info=hardware_info
+    )
+
+    status = delivery_report.get("overall_status", "notification_sent")
+    summary = delivery_report.get("summary", {})
+    accel_log = f"{accel:.2f} m/s²" if accel is not None else "N/A"
+
+    print()
+    print("=" * 50)
+    print("🚨 HARDWARE SOS PROCESSING COMPLETE")
+    print("=" * 50)
+    print(f"🆔 Event ID : {event_id}")
+    print(f"📟 Device   : {device}")
+    print(f"⚡ Trigger  : {hw_trigger} (mapped: {db_trigger_type})")
+    print(f"📈 Accel    : {accel_log}")
+    print(f"🕒 Time     : {server_timestamp}")
+    print(f"🗺️ Maps     : {maps_url}")
+    print(f"👥 Contacts : {len(contacts)}")
+    print(f"📊 Status   : {status}")
+    print(f"📱 SMS      : sent={summary.get('sms_sent', 0)}, sim={summary.get('sms_simulated', 0)}, fail={summary.get('sms_failed', 0)}")
+    print(f"✈️ Telegram : sent={summary.get('telegram_sent', 0)}, sim={summary.get('telegram_simulated', 0)}, fail={summary.get('telegram_failed', 0)}")
+    print("=" * 50)
+    print()
+
+    return jsonify({
+        "status": "ok",
+        "success": True,
+        "device": device,
+        "trigger": hw_trigger,
+        "accel": accel,
+        "timestamp": server_timestamp,
+        "event_id": event_id,
+        "tracking_url": f"/api/sos/{event_id}/tracking",
+        "message": "Hardware SOS processed successfully",
+        "event": {
+            "id": event_id,
+            "device": device,
+            "trigger": hw_trigger,
+            "accel": accel,
+            "trigger_type": db_trigger_type,
+            "latitude": latitude,
+            "longitude": longitude,
+            "maps_url": maps_url,
+            "status": status,
+            "location_available": has_location,
+            "timestamp": server_timestamp
+        },
+        "notifications": {
+            "total_contacts": len(contacts),
+            "overall_status": status,
+            "summary": summary,
+            "results": delivery_report.get("dispatches", [])
+        }
+    }), 200
+
+
 @app.route(
     "/api/sos",
     methods=["POST"]
 )
-@login_required
 def sos():
 
     try:
+
+        raw_body = request.get_json(force=True, silent=True)
+        data = raw_body if isinstance(raw_body, dict) else {}
+
+        has_hardware_fields = (
+            "device" in data
+            or "trigger" in data
+            or "accel" in data
+        )
+
+        if "user_id" not in session:
+            has_raw_body = bool((request.data or b"").strip())
+            if not request.is_json and not has_raw_body:
+                return jsonify({
+                    "success": False,
+                    "message": "Authentication required"
+                }), 401
+            return _handle_hardware_sos(data)
+
+        if has_hardware_fields and "trigger_type" not in data:
+            return _handle_hardware_sos(data)
 
         rate_resp = check_rate_limit(f"sos:{session['user_id']}", max_requests=1, window_seconds=3)
         if rate_resp:
             return rate_resp
 
-        data = request.get_json() or {}
-
-        latitude = data.get(
-            "latitude"
-        )
-
-        longitude = data.get(
-            "longitude"
-        )
-
         # ----------------------------------------------------
         # LOCATION VALIDATION (OPTIONAL FOR EMERGENCY RESILIENCE)
         # ----------------------------------------------------
 
-        has_location = False
-
-        if latitude is not None and longitude is not None:
-            try:
-                lat_float = float(latitude)
-                lng_float = float(longitude)
-
-                if -90 <= lat_float <= 90 and -180 <= lng_float <= 180:
-                    latitude = lat_float
-                    longitude = lng_float
-                    has_location = True
-                else:
-                    latitude = None
-                    longitude = None
-            except (ValueError, TypeError):
-                latitude = None
-                longitude = None
-        else:
-            latitude = None
-            longitude = None
+        latitude, longitude, has_location, maps_url = _parse_sos_coordinates(data)
 
         # ----------------------------------------------------
         # TRIGGER TYPE
@@ -1089,17 +1256,12 @@ def sos():
 
 
         # ----------------------------------------------------
-        # GOOGLE MAPS URL & LOCATION TEXT
+        # LOCATION TEXT
         # ----------------------------------------------------
 
         if has_location:
-            maps_url = (
-                "https://www.google.com/maps?q="
-                f"{latitude},{longitude}"
-            )
             location_text = f"📍 Location:\n{maps_url}"
         else:
-            maps_url = None
             location_text = "📍 Location: Unavailable (User GPS disabled or signal lost)"
 
 
@@ -1301,6 +1463,28 @@ def sos():
 # ============================================================
 # SOS HISTORY
 # ============================================================
+
+@app.route(
+    "/api/sos/active",
+    methods=["GET"]
+)
+@login_required
+def sos_active():
+    """Return latest unacknowledged active SOS alert (including hardware alerts) for dashboard polling."""
+    try:
+        event = get_recent_active_sos_event(user_id=session["user_id"], max_age_minutes=30)
+        return jsonify({
+            "success": True,
+            "active": event is not None,
+            "event": event
+        }), 200
+    except Exception as error:
+        print(f"Error loading active SOS: {error}")
+        return jsonify({
+            "success": False,
+            "message": "Failed to load active SOS status"
+        }), 500
+
 
 @app.route(
     "/api/sos/history",

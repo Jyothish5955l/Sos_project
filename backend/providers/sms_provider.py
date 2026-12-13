@@ -484,11 +484,20 @@ def get_sms_provider(provider_name=None) -> BaseSMSProvider:
     return MockSMSProvider()
 
 
-def format_emergency_sms(user_name, trigger_type, maps_url=None, latitude=None, longitude=None):
+def format_emergency_sms(
+    user_name,
+    trigger_type,
+    maps_url=None,
+    latitude=None,
+    longitude=None,
+    hardware_info=None
+):
     """
     Format emergency text message for standard cellular SMS.
     Includes clickable Google Maps pin: https://www.google.com/maps?q=LAT,LONG
     or explicitly displays 'GPS Unavailable' when location coordinates are missing.
+    When hardware_info is supplied (ESP32 trigger), includes device, trigger, accel (m/s^2),
+    and server timestamp.
     """
     if latitude is not None and longitude is not None:
         pin_url = f"https://www.google.com/maps?q={latitude},{longitude}"
@@ -497,6 +506,23 @@ def format_emergency_sms(user_name, trigger_type, maps_url=None, latitude=None, 
         loc_text = f"📍 Location:\n{maps_url}"
     else:
         loc_text = "📍 Location: GPS Unavailable"
+
+    if hardware_info:
+        device = hardware_info.get("device") or "ESP32-HARDWARE"
+        hw_trigger = hardware_info.get("trigger") or trigger_type
+        accel = hardware_info.get("accel")
+        accel_str = f"{accel:.2f} m/s²" if isinstance(accel, (int, float)) else "N/A"
+        timestamp = hardware_info.get("timestamp") or "N/A"
+        return (
+            f"🚨 SOS EMERGENCY ALERT!\n\n"
+            f"Hardware distress alert for {user_name}.\n"
+            f"📟 Device: {device}\n"
+            f"⚡ Trigger: {hw_trigger}\n"
+            f"📈 Accel: {accel_str}\n"
+            f"🕒 Time: {timestamp}\n\n"
+            f"{loc_text}\n\n"
+            f"Please check on this person immediately."
+        )
 
     return (
         f"🚨 SOS EMERGENCY ALERT!\n\n"

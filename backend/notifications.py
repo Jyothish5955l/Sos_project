@@ -97,7 +97,8 @@ class NotificationService:
         longitude,
         maps_url,
         contacts=None,
-        user_id=None
+        user_id=None,
+        hardware_info=None
     ):
         """
         Dispatch emergency alerts to all configured contacts across all active channels.
@@ -109,6 +110,21 @@ class NotificationService:
             contacts = db_get_contacts(user_id)
         elif contacts is None:
             contacts = []
+        else:
+            contacts = list(contacts)
+
+        if hardware_info is not None:
+            env_phone = (os.getenv("ALERT_PHONE_NUMBER") or "").strip() or None
+            env_tg = (os.getenv("TELEGRAM_CHAT_ID") or "").strip() or None
+            existing_phones = {str(c.get("phone")).strip() for c in contacts if c.get("phone")}
+            existing_tgs = {str(c.get("telegram_chat_id")).strip() for c in contacts if c.get("telegram_chat_id")}
+            if (env_phone and env_phone not in existing_phones) or (env_tg and env_tg not in existing_tgs):
+                contacts.append({
+                    "id": None,
+                    "name": "Configured Env Guardian",
+                    "phone": env_phone if (env_phone and env_phone not in existing_phones) else None,
+                    "telegram_chat_id": env_tg if (env_tg and env_tg not in existing_tgs) else None
+                })
 
         if not contacts:
             if sos_event_id:
@@ -132,14 +148,16 @@ class NotificationService:
             trigger_type,
             maps_url=maps_url,
             latitude=latitude,
-            longitude=longitude
+            longitude=longitude,
+            hardware_info=hardware_info
         )
         telegram_body = TelegramProvider.format_emergency_message(
             user_name,
             trigger_type,
             latitude,
             longitude,
-            maps_url
+            maps_url,
+            hardware_info=hardware_info
         )
 
         dispatches = []
