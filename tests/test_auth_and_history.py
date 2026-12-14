@@ -56,10 +56,19 @@ class TestAuthAndHistoryDelete(unittest.TestCase):
         with patch("app.socket.getaddrinfo") as mock_dns:
             mock_dns.return_value = [(2, 1, 6, "", ("142.250.190.5", 0))]
 
-            # Typo hint
+            # Typo hints (including dmail.com & gmial.com)
             ok, msg = validate_email_address("alice@gmial.com", verify_dns=True)
             self.assertFalse(ok)
             self.assertIn("gmail.com", msg)
+
+            ok, msg = validate_email_address("jyothishgoud06@dmail.com", verify_dns=True)
+            self.assertFalse(ok)
+            self.assertIn("gmail.com", msg)
+
+            # Non-Gmail domain must also be rejected when Gmail authorization is enforced
+            ok, msg = validate_email_address("bob@yahoo.com", verify_dns=True)
+            self.assertFalse(ok)
+            self.assertIn("Unauthorized email domain", msg)
 
             # Disposable / fake domain
             ok, msg = validate_email_address("bob@mailinator.com", verify_dns=True)
@@ -100,6 +109,32 @@ class TestAuthAndHistoryDelete(unittest.TestCase):
             mock_dns.return_value = [(2, 1, 6, "", ("142.250.190.5", 0))]
             mock_dig.return_value.returncode = 0
             mock_dig.return_value.stdout = "5 gmail-smtp-in.l.google.com.\n"
+
+            # Wrong / typo domain (e.g. @dmail.com) rejected even if DNS resolves
+            typo_res = self.client.post("/api/auth/register", json={
+                "name": "Test User",
+                "email": "jyothishgoud06@dmail.com",
+                "password": "Guardian@2026!"
+            })
+            self.assertEqual(typo_res.status_code, 400)
+            self.assertIn("gmail.com", typo_res.get_json()["message"])
+
+            # Non-Gmail domain rejected on registration
+            yahoo_res = self.client.post("/api/auth/register", json={
+                "name": "Test User",
+                "email": "jyothishgoud06@yahoo.com",
+                "password": "Guardian@2026!"
+            })
+            self.assertEqual(yahoo_res.status_code, 400)
+            self.assertIn("Unauthorized email domain", yahoo_res.get_json()["message"])
+
+            # Login with @dmail.com also rejected with helpful typo message
+            login_typo_res = self.client.post("/api/auth/login", json={
+                "email": "jyothishgoud06@dmail.com",
+                "password": "Guardian@2026!"
+            })
+            self.assertEqual(login_typo_res.status_code, 400)
+            self.assertIn("gmail.com", login_typo_res.get_json()["message"])
 
             # Weak password rejected
             bad_res = self.client.post("/api/auth/register", json={

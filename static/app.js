@@ -394,6 +394,54 @@ function clearAuthMessage() {
    REGISTER (AUTHORIZED EMAIL + STRONG PASSWORD)
    ============================================================ */
 
+const AUTHORIZED_GMAIL_DOMAINS = new Set(["gmail.com", "googlemail.com"]);
+const TYPO_EMAIL_DOMAINS = {
+    "dmail.com": "gmail.com",
+    "fmail.com": "gmail.com",
+    "hmail.com": "gmail.com",
+    "tmail.com": "gmail.com",
+    "cmail.com": "gmail.com",
+    "vmail.com": "gmail.com",
+    "gmial.com": "gmail.com",
+    "gmal.com": "gmail.com",
+    "gamil.com": "gmail.com",
+    "gnail.com": "gmail.com",
+    "gmaul.com": "gmail.com",
+    "gmsil.com": "gmail.com",
+    "gmail.co": "gmail.com",
+    "gmail.con": "gmail.com",
+    "gmail.cm": "gmail.com",
+    "gmail.om": "gmail.com"
+};
+
+function validateAuthorizedEmailClient(email, { allowLegacyDomain = false } = {}) {
+    if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email) || email.includes("..")) {
+        return "Please enter a valid authorized @gmail.com address.";
+    }
+    const [localPart, rawDomain] = email.split("@");
+    const domain = rawDomain.toLowerCase();
+
+    if (TYPO_EMAIL_DOMAINS[domain]) {
+        return `Invalid email domain '@${domain}'. Did you mean ${localPart}@${TYPO_EMAIL_DOMAINS[domain]}? Only authorized @gmail.com addresses are allowed.`;
+    }
+    if (!allowLegacyDomain) {
+        if (!AUTHORIZED_GMAIL_DOMAINS.has(domain)) {
+            return `Unauthorized email domain '@${domain}'. Only authorized @gmail.com addresses are allowed.`;
+        }
+        const baseLocal = localPart.split("+")[0];
+        if (
+            baseLocal.startsWith(".") ||
+            baseLocal.endsWith(".") ||
+            baseLocal.length < 6 ||
+            baseLocal.length > 30 ||
+            !/^[a-zA-Z0-9.]+$/.test(baseLocal)
+        ) {
+            return "Enter a valid authorized Gmail address (username must be 6–30 letters, numbers, or dots).";
+        }
+    }
+    return null;
+}
+
 registerForm.addEventListener(
     "submit",
     async event => {
@@ -411,8 +459,9 @@ registerForm.addEventListener(
             showAuthMessage("Please enter your full name (minimum 2 characters).");
             return;
         }
-        if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)) {
-            showAuthMessage("Please enter a valid authorized email address.");
+        const emailErr = validateAuthorizedEmailClient(email);
+        if (emailErr) {
+            showAuthMessage(emailErr);
             return;
         }
         const missing = checkClientPasswordStrength(password);
@@ -477,13 +526,20 @@ loginForm.addEventListener(
             document
                 .getElementById("loginEmail")
                 .value
-                .trim();
+                .trim()
+                .toLowerCase();
 
 
         const password =
             document
                 .getElementById("loginPassword")
                 .value;
+
+        const loginEmailErr = validateAuthorizedEmailClient(email, { allowLegacyDomain: true });
+        if (loginEmailErr) {
+            showAuthMessage(loginEmailErr);
+            return;
+        }
 
 
         try {

@@ -244,17 +244,30 @@ def detect_gesture():
 # ============================================================
 
 TYPO_DOMAIN_HINTS = {
+    "dmail.com": "gmail.com",
+    "fmail.com": "gmail.com",
+    "hmail.com": "gmail.com",
+    "tmail.com": "gmail.com",
+    "cmail.com": "gmail.com",
+    "vmail.com": "gmail.com",
     "gmial.com": "gmail.com",
     "gmal.com": "gmail.com",
     "gamil.com": "gmail.com",
     "gnail.com": "gmail.com",
+    "gmaul.com": "gmail.com",
+    "gmsil.com": "gmail.com",
     "gmail.co": "gmail.com",
+    "gmail.con": "gmail.com",
+    "gmail.cm": "gmail.com",
+    "gmail.om": "gmail.com",
     "yaho.com": "yahoo.com",
     "yahooo.com": "yahoo.com",
     "hotmal.com": "hotmail.com",
     "outlok.com": "outlook.com",
     "iclod.com": "icloud.com",
 }
+
+AUTHORIZED_EMAIL_DOMAINS = {"gmail.com", "googlemail.com"}
 
 BLOCKED_FAKE_DOMAINS = {
     "test.com", "example.com", "fake.com", "wrong.com", "invalid.com",
@@ -270,8 +283,9 @@ WEAK_PASSWORDS = {
 
 def validate_email_address(email: str, verify_dns: bool = True):
     """
-    Validate email syntax, detect domain typos & disposable domains,
-    enforce Gmail username authorization rules, and verify live MX/DNS records.
+    Validate email syntax, block typos (e.g. dmail.com, gmial.com) & disposable domains,
+    enforce authorized @gmail.com / @googlemail.com whitelist & username rules,
+    and verify live MX/DNS records.
     """
     if not email:
         return False, "Email is required"
@@ -284,22 +298,25 @@ def validate_email_address(email: str, verify_dns: bool = True):
     domain = domain.lower()
 
     if domain in TYPO_DOMAIN_HINTS:
-        return False, f"Possible email typo (@{domain}). Did you mean @{TYPO_DOMAIN_HINTS[domain]}?"
+        suggested = TYPO_DOMAIN_HINTS[domain]
+        return False, f"Invalid email domain '@{domain}'. Did you mean {local_part}@{suggested}? Only authorized @gmail.com addresses are allowed."
 
     if verify_dns:
         if domain in BLOCKED_FAKE_DOMAINS:
-            return False, f"Placeholder or disposable domain '@{domain}' is not allowed. Use an authorized email address."
+            return False, f"Placeholder or disposable domain '@{domain}' is not allowed. Use an authorized @gmail.com address."
 
-        if domain in ("gmail.com", "googlemail.com"):
-            base_local = local_part.split("+", 1)[0]
-            if (
-                base_local.startswith(".")
-                or base_local.endswith(".")
-                or len(base_local) < 6
-                or len(base_local) > 30
-                or not re.match(r"^[a-zA-Z0-9.]+$", base_local)
-            ):
-                return False, "Enter a valid authorized Gmail address (username must be 6–30 letters, numbers, or dots)."
+        if domain not in AUTHORIZED_EMAIL_DOMAINS:
+            return False, f"Unauthorized email domain '@{domain}'. Only authorized @gmail.com addresses are allowed."
+
+        base_local = local_part.split("+", 1)[0]
+        if (
+            base_local.startswith(".")
+            or base_local.endswith(".")
+            or len(base_local) < 6
+            or len(base_local) > 30
+            or not re.match(r"^[a-zA-Z0-9.]+$", base_local)
+        ):
+            return False, "Enter a valid authorized Gmail address (username must be 6–30 letters, numbers, or dots)."
 
         # Check live DNS MX / A record only when internet DNS is reachable
         dns_online = False
@@ -568,6 +585,20 @@ def login():
         )
 
         if not user:
+            if not bool(app.config.get("TESTING")) and "@" in email:
+                local_part, domain = email.rsplit("@", 1)
+                domain = domain.lower()
+                if domain in TYPO_DOMAIN_HINTS:
+                    suggested = TYPO_DOMAIN_HINTS[domain]
+                    return jsonify({
+                        "success": False,
+                        "message": f"Invalid email domain '@{domain}'. Did you mean {local_part}@{suggested}? Only authorized @gmail.com addresses are allowed."
+                    }), 400
+                if domain not in AUTHORIZED_EMAIL_DOMAINS:
+                    return jsonify({
+                        "success": False,
+                        "message": f"Unauthorized email domain '@{domain}'. Only authorized @gmail.com addresses are allowed."
+                    }), 400
 
             return jsonify({
 
