@@ -14,7 +14,7 @@ window.FilesetResolver = FilesetResolver;
 let currentUser = null;
 
 let countdownTimer = null;
-let countdownValue = 5;
+let countdownValue = 3;
 
 let handLandmarker = null;
 let cameraStream = null;
@@ -155,6 +155,41 @@ function syncSystemHealthRings() {
     }
 }
 
+const lastKnownLocation = {
+    latitude: null,
+    longitude: null,
+    accuracy: null,
+    updatedAt: 0
+};
+
+let gpsBackgroundWatchId = null;
+
+function cacheGpsPosition(pos) {
+    const lat = pos?.coords?.latitude;
+    const lng = pos?.coords?.longitude;
+    if (typeof lat !== "number" || typeof lng !== "number") return;
+
+    lastKnownLocation.latitude = lat;
+    lastKnownLocation.longitude = lng;
+    lastKnownLocation.accuracy = pos?.coords?.accuracy ?? null;
+    lastKnownLocation.updatedAt = Date.now();
+    systemReadiness.gps = "ready";
+
+    const coordsEl = document.getElementById("liveMapCoords");
+    const mapLinkEl = document.getElementById("liveMapLink");
+    const statusText = document.getElementById("liveLocationStatusText");
+    if (coordsEl) {
+        coordsEl.textContent = `You are here (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+    }
+    if (mapLinkEl) {
+        mapLinkEl.href = `https://www.google.com/maps?q=${lat},${lng}`;
+    }
+    if (statusText) {
+        statusText.textContent = "Real-Time";
+    }
+    updateReadinessUI();
+}
+
 function probeGpsReadiness() {
     if (!navigator.geolocation) {
         systemReadiness.gps = "unavailable";
@@ -163,29 +198,28 @@ function probeGpsReadiness() {
     }
     navigator.geolocation.getCurrentPosition(
         (pos) => {
-            systemReadiness.gps = "ready";
-            const lat = pos?.coords?.latitude;
-            const lng = pos?.coords?.longitude;
-            if (typeof lat === "number" && typeof lng === "number") {
-                const coordsEl = document.getElementById("liveMapCoords");
-                const mapLinkEl = document.getElementById("liveMapLink");
-                if (coordsEl) {
-                    coordsEl.textContent = `You are here (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
-                }
-                if (mapLinkEl) {
-                    mapLinkEl.href = `https://www.google.com/maps?q=${lat},${lng}`;
-                }
-            }
-            updateReadinessUI();
+            cacheGpsPosition(pos);
         },
         () => {
-            systemReadiness.gps = "unavailable";
-            const statusText = document.getElementById("liveLocationStatusText");
-            if (statusText) statusText.textContent = "Standby";
-            updateReadinessUI();
+            if (lastKnownLocation.latitude === null) {
+                systemReadiness.gps = "unavailable";
+                const statusText = document.getElementById("liveLocationStatusText");
+                if (statusText) statusText.textContent = "Standby";
+                updateReadinessUI();
+            }
         },
-        { timeout: 5000, maximumAge: 30000 }
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
     );
+
+    if (gpsBackgroundWatchId === null) {
+        try {
+            gpsBackgroundWatchId = navigator.geolocation.watchPosition(
+                (pos) => cacheGpsPosition(pos),
+                () => { },
+                { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
+            );
+        } catch (_) { }
+    }
 }
 
 
@@ -228,6 +262,53 @@ const toggleVoiceButton =
 
 
 /* ============================================================
+   PASSWORD VISIBILITY & STRENGTH CHECK
+   ============================================================ */
+
+document.querySelectorAll(".eye-toggle-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-toggle-pw");
+        const input = document.getElementById(targetId);
+        if (!input) return;
+        const hidden = input.type === "password";
+        input.type = hidden ? "text" : "password";
+        btn.textContent = hidden ? "🙈" : "👁️";
+    });
+});
+
+const regPwInput = document.getElementById("registerPassword");
+const pwStrengthHint = document.getElementById("pwStrengthHint");
+
+function checkClientPasswordStrength(pw) {
+    const missing = [];
+    if (pw.length < 8) missing.push("8+ chars");
+    if (!/[A-Z]/.test(pw)) missing.push("1 uppercase");
+    if (!/[a-z]/.test(pw)) missing.push("1 lowercase");
+    if (!/[0-9]/.test(pw)) missing.push("1 number");
+    if (!/[^A-Za-z0-9]/.test(pw)) missing.push("1 symbol");
+    return missing;
+}
+
+regPwInput?.addEventListener("input", () => {
+    if (!pwStrengthHint) return;
+    const pw = regPwInput.value;
+    if (!pw) {
+        pwStrengthHint.textContent = "Use 8+ chars with uppercase, lowercase, number & symbol (@#$!)";
+        pwStrengthHint.className = "pw-strength-hint";
+        return;
+    }
+    const missing = checkClientPasswordStrength(pw);
+    if (missing.length === 0) {
+        pwStrengthHint.textContent = "✅ Strong password";
+        pwStrengthHint.className = "pw-strength-hint strong";
+    } else {
+        pwStrengthHint.textContent = "Need: " + missing.join(", ");
+        pwStrengthHint.className = "pw-strength-hint weak";
+    }
+});
+
+
+/* ============================================================
    AUTH SWITCH
    ============================================================ */
 
@@ -267,7 +348,7 @@ authSwitchButton.addEventListener(
                 "Create Account";
 
             authSubtitle.textContent =
-                "Create your SOS Guardian account.";
+                "Authorized Gmail / email & strong password required.";
 
             authSwitchText.textContent =
                 "Already have an account?";
@@ -310,7 +391,7 @@ function clearAuthMessage() {
 
 
 /* ============================================================
-   REGISTER
+   REGISTER (AUTHORIZED EMAIL + STRONG PASSWORD)
    ============================================================ */
 
 registerForm.addEventListener(
@@ -321,77 +402,59 @@ registerForm.addEventListener(
 
         clearAuthMessage();
 
+        const name = document.getElementById("registerName").value.trim();
+        const email = document.getElementById("registerEmail").value.trim().toLowerCase();
+        const password = document.getElementById("registerPassword").value;
+        const confirmPw = document.getElementById("registerConfirmPassword")?.value ?? password;
 
-        const name =
-            document
-                .getElementById("registerName")
-                .value
-                .trim();
+        if (!name || name.length < 2) {
+            showAuthMessage("Please enter your full name (minimum 2 characters).");
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email)) {
+            showAuthMessage("Please enter a valid authorized email address.");
+            return;
+        }
+        const missing = checkClientPasswordStrength(password);
+        if (missing.length > 0) {
+            showAuthMessage("Weak password — still need: " + missing.join(", "));
+            return;
+        }
+        if (password !== confirmPw) {
+            showAuthMessage("Passwords do not match.");
+            return;
+        }
 
-
-        const email =
-            document
-                .getElementById("registerEmail")
-                .value
-                .trim();
-
-
-        const password =
-            document
-                .getElementById("registerPassword")
-                .value;
-
+        const registerBtn = document.getElementById("registerSubmitBtn");
+        if (registerBtn) {
+            registerBtn.disabled = true;
+            registerBtn.textContent = "Authorizing Email...";
+        }
 
         try {
+            const response = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, email, password })
+            });
 
-            const response =
-                await fetch(
-                    "/api/auth/register",
-                    {
-                        method: "POST",
-
-                        headers: {
-                            "Content-Type":
-                                "application/json"
-                        },
-
-                        body: JSON.stringify({
-                            name,
-                            email,
-                            password
-                        })
-                    }
-                );
-
-
-            const data =
-                await response.json();
-
+            const data = await response.json();
 
             if (!response.ok) {
-
-                showAuthMessage(
-                    data.message ||
-                    "Registration failed"
-                );
-
+                showAuthMessage(data.message || "Registration failed");
                 return;
             }
 
-
-            currentUser =
-                data.user;
-
-
+            currentUser = data.user;
             showSetupPage();
-
         } catch (error) {
-
             console.error(error);
-
-            showAuthMessage(
-                "Cannot connect to SOS Guardian server."
-            );
+            showAuthMessage("Cannot connect to SOS Guardian server.");
+        } finally {
+            if (registerBtn) {
+                registerBtn.disabled = false;
+                registerBtn.textContent = "Create Account";
+            }
         }
     }
 );
@@ -658,7 +721,8 @@ async function requestLocationPermission() {
             navigator.geolocation
                 .getCurrentPosition(
 
-                    () => {
+                    (pos) => {
+                        cacheGpsPosition(pos);
 
                         const status =
                             document
@@ -1383,7 +1447,7 @@ async function processGestureFrame() {
     if (
         !handLandmarker ||
         !video ||
-        video.readyState < 2 ||
+        video.readyState < 1 ||
         video.videoWidth === 0
     ) {
 
@@ -1542,12 +1606,12 @@ function handleGestureResult(
 
     const progressSeconds =
         Math.min(
-            2.0,
+            1.0,
             held / 1000
         ).toFixed(1);
 
     text.textContent =
-        `✋ OPEN PALM — hold ${progressSeconds} / 2.0 sec`;
+        `✋ OPEN PALM — hold ${progressSeconds} / 1.0 sec`;
 
 
     text.className =
@@ -1556,7 +1620,7 @@ function handleGestureResult(
 
     if (
 
-        held >= 2000 &&
+        held >= 1000 &&
 
         !gestureSosTriggered &&
 
@@ -1621,7 +1685,7 @@ function startSosCountdown(
 
 
     countdownValue =
-        5;
+        3;
 
 
     const number =
@@ -1647,6 +1711,15 @@ function startSosCountdown(
 
         modal.classList.remove(
             "hidden"
+        );
+    }
+
+    // Pre-warm GPS fix during the countdown so coordinates are ready at dispatch time
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            cacheGpsPosition,
+            () => { },
+            { enableHighAccuracy: false, timeout: 4500, maximumAge: 60000 }
         );
     }
 
@@ -1878,7 +1951,68 @@ async function sendSosRequest(
 }
 
 
-function triggerSOS(
+function acquireResilientLocation() {
+    return new Promise((resolve) => {
+        const hasRecentCache = () =>
+            lastKnownLocation.latitude !== null &&
+            lastKnownLocation.longitude !== null &&
+            (Date.now() - lastKnownLocation.updatedAt) < 30 * 60 * 1000;
+
+        if (!navigator.geolocation) {
+            resolve(hasRecentCache()
+                ? { latitude: lastKnownLocation.latitude, longitude: lastKnownLocation.longitude }
+                : null);
+            return;
+        }
+
+        let settled = false;
+        const finish = (coords) => {
+            if (settled) return;
+            settled = true;
+            resolve(coords);
+        };
+
+        const hardDeadline = setTimeout(() => {
+            finish(hasRecentCache()
+                ? { latitude: lastKnownLocation.latitude, longitude: lastKnownLocation.longitude }
+                : null);
+        }, 4200);
+
+        const tryFallbackPosition = () => {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    clearTimeout(hardDeadline);
+                    cacheGpsPosition(pos);
+                    finish({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+                },
+                () => {
+                    clearTimeout(hardDeadline);
+                    finish(hasRecentCache()
+                        ? { latitude: lastKnownLocation.latitude, longitude: lastKnownLocation.longitude }
+                        : null);
+                },
+                { enableHighAccuracy: false, timeout: 2000, maximumAge: 300000 }
+            );
+        };
+
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                clearTimeout(hardDeadline);
+                cacheGpsPosition(pos);
+                finish({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+            },
+            () => {
+                if (!settled) {
+                    tryFallbackPosition();
+                }
+            },
+            { enableHighAccuracy: true, timeout: 2200, maximumAge: 60000 }
+        );
+    });
+}
+
+
+async function triggerSOS(
     triggerType
 ) {
 
@@ -1915,109 +2049,13 @@ function triggerSOS(
             Date.now() + 15000;
     }
 
-    if (
-        !navigator.geolocation
-    ) {
-
-        console.warn(
-            "Geolocation unavailable; dispatching SOS without GPS."
-        );
-
-        sendSosRequest(
-            null,
-            null,
-            triggerType
-        );
-
-        return;
+    const coords = await acquireResilientLocation();
+    if (coords) {
+        sendSosRequest(coords.latitude, coords.longitude, triggerType);
+    } else {
+        console.warn("Geolocation unavailable; dispatching SOS without GPS.");
+        sendSosRequest(null, null, triggerType);
     }
-
-    let dispatched =
-        false;
-
-    const locationTimeout =
-        setTimeout(
-            () => {
-
-                if (!dispatched) {
-
-                    dispatched =
-                        true;
-
-                    console.warn(
-                        "GPS acquisition timed out; dispatching SOS without GPS."
-                    );
-
-                    sendSosRequest(
-                        null,
-                        null,
-                        triggerType
-                    );
-                }
-
-            },
-            3500
-        );
-
-    navigator.geolocation
-        .getCurrentPosition(
-
-            position => {
-
-                if (dispatched) {
-                    return;
-                }
-
-                dispatched =
-                    true;
-
-                clearTimeout(
-                    locationTimeout
-                );
-
-                sendSosRequest(
-                    position.coords.latitude,
-                    position.coords.longitude,
-                    triggerType
-                );
-            },
-
-            error => {
-
-                if (dispatched) {
-                    return;
-                }
-
-                dispatched =
-                    true;
-
-                clearTimeout(
-                    locationTimeout
-                );
-
-                console.warn(
-                    "GPS permission denied or failed:",
-                    error.message
-                );
-
-                sendSosRequest(
-                    null,
-                    null,
-                    triggerType
-                );
-            },
-
-            {
-                enableHighAccuracy:
-                    true,
-
-                timeout:
-                    3000,
-
-                maximumAge:
-                    10000
-            }
-        );
 }
 
 
@@ -2925,7 +2963,16 @@ async function loadHistory() {
                                     <small>${escapeHtml(dt)}${hwSubtitle}</small>
                                 </div>
                             </div>
-                            <span class="preview-tag ${tagCls}">${tag}</span>
+                            <div class="preview-row-right">
+                                <span class="preview-tag ${tagCls}">${tag}</span>
+                                <button
+                                    type="button"
+                                    class="preview-delete-btn"
+                                    onclick="deleteSosEvent(${ev.id})"
+                                    title="Delete SOS Event #${ev.id}"
+                                    aria-label="Delete SOS Event #${ev.id}"
+                                >🗑️</button>
+                            </div>
                         </div>
                     `;
                 }).join("");
@@ -2997,46 +3044,62 @@ async function loadHistory() {
 
                         <div class="history-item">
 
-                            <div class="history-title">
+                            <div class="history-info">
 
-                                🚨 SOS Event #${event.id}
+                                <div class="history-title">
+
+                                    🚨 SOS Event #${event.id}
+
+                                </div>
+
+
+                                <div class="history-meta">
+
+                                    Trigger:
+                                    ${escapeHtml(
+                                        event.trigger_type
+                                    )}
+                                    ${hwInfoHtml}
+
+                                    <br>
+
+                                    Status:
+                                    <strong>${escapeHtml(
+                                        event.status
+                                    )}</strong>
+
+                                    <br>
+
+                                    Location:
+                                    ${locationText}
+
+                                    <br>
+
+                                    ${date}
+
+                                    ${notifHtml}
+
+                                </div>
+
+
+                                <div class="history-location-wrap">
+                                    ${locationLink}
+                                </div>
 
                             </div>
 
 
-                            <div class="history-meta">
-
-                                Trigger:
-                                ${escapeHtml(
-                                    event.trigger_type
-                                )}
-                                ${hwInfoHtml}
-
-                                <br>
-
-                                Status:
-                                <strong>${escapeHtml(
-                                    event.status
-                                )}</strong>
-
-                                <br>
-
-                                Location:
-                                ${locationText}
-
-                                <br>
-
-                                ${date}
-
-                                ${notifHtml}
-
+                            <div class="history-actions">
+                                <button
+                                    type="button"
+                                    class="delete-btn history-delete-btn"
+                                    onclick="deleteSosEvent(${event.id})"
+                                    title="Delete this SOS event"
+                                    aria-label="Delete SOS Event #${event.id}"
+                                >
+                                    🗑️ Delete
+                                </button>
                             </div>
-
-
-                            <br>
-
-
-                            ${locationLink}
 
                         </div>
 
@@ -3052,6 +3115,31 @@ async function loadHistory() {
         );
     }
 }
+
+
+async function deleteSosEvent(eventId) {
+    if (!confirm(`Delete SOS Event #${eventId} from history?`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/sos/history/${eventId}`, {
+            method: "DELETE"
+        });
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+            loadHistory();
+        } else {
+            alert(data.message || "Failed to delete SOS event");
+        }
+    } catch (error) {
+        console.error("Delete SOS event error:", error);
+        alert("Error deleting SOS event: " + error.message);
+    }
+}
+
+window.deleteSosEvent = deleteSosEvent;
 
 
 /* ============================================================
@@ -3334,6 +3422,7 @@ function startLiveBreadcrumbsWatcher(eventId) {
             const lng = position.coords.longitude;
             const accuracy = position.coords.accuracy;
             const speed = position.coords.speed;
+            cacheGpsPosition(position);
 
             try {
                 const res = await fetch(`/api/sos/${eventId}/location`, {

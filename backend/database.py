@@ -317,6 +317,22 @@ def initialize_database():
         )
     """)
 
+    # 5. Auth hardening migrations: security tracking & email authorization columns on users
+    cursor.execute("PRAGMA table_info(users)")
+    curr_user_cols = [c["name"] for c in cursor.fetchall()]
+    if "phone" not in curr_user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN phone TEXT")
+    if "email_verified" not in curr_user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
+    if "phone_verified" not in curr_user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN phone_verified INTEGER DEFAULT 0")
+    if "failed_login_attempts" not in curr_user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN failed_login_attempts INTEGER DEFAULT 0")
+    if "locked_until" not in curr_user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN locked_until TEXT")
+    if "last_login_at" not in curr_user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN last_login_at TIMESTAMP")
+
     connection.commit()
 
     connection.close()
@@ -329,72 +345,82 @@ def initialize_database():
 def create_user(
     name,
     email,
-    password_hash
+    password_hash,
+    phone=None,
+    email_verified=0,
+    phone_verified=0
 ):
 
     connection = get_connection()
+    try:
+        cursor = connection.cursor()
 
-    cursor = connection.cursor()
+        cursor.execute("""
+            INSERT INTO users (
+                name,
+                email,
+                password_hash,
+                phone,
+                email_verified,
+                phone_verified
+            )
 
-    cursor.execute("""
-        INSERT INTO users (
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
             name,
             email,
-            password_hash
-        )
+            password_hash,
+            phone,
+            email_verified,
+            phone_verified
+        ))
 
-        VALUES (?, ?, ?)
-    """, (
-        name,
-        email,
-        password_hash
-    ))
+        connection.commit()
 
-    connection.commit()
-
-    user_id = cursor.lastrowid
-
-    connection.close()
-
-    return user_id
+        user_id = cursor.lastrowid
+        return user_id
+    finally:
+        connection.close()
 
 
 def get_user_by_email(email):
 
     connection = get_connection()
+    try:
+        cursor = connection.cursor()
 
-    cursor = connection.cursor()
+        cursor.execute("""
+            SELECT
+                id,
+                name,
+                email,
+                password_hash,
+                phone,
+                email_verified,
+                phone_verified,
+                failed_login_attempts,
+                locked_until,
+                camera_permission,
+                microphone_permission,
+                location_permission,
+                protection_enabled,
+                created_at
 
-    cursor.execute("""
-        SELECT
-            id,
-            name,
+            FROM users
+
+            WHERE email = ?
+
+            LIMIT 1
+        """, (
             email,
-            password_hash,
-            camera_permission,
-            microphone_permission,
-            location_permission,
-            protection_enabled,
-            created_at
+        ))
 
-        FROM users
-
-        WHERE email = ?
-
-        LIMIT 1
-    """, (
-        email,
-    ))
-
-    user = cursor.fetchone()
-
-    connection.close()
-
-    if user:
-
-        return dict(user)
-
-    return None
+        user = cursor.fetchone()
+        if user:
+            return dict(user)
+        return None
+    finally:
+        connection.close()
 
 
 def get_user_by_id(user_id):
@@ -432,6 +458,54 @@ def get_user_by_id(user_id):
         return dict(user)
 
     return None
+
+
+def record_failed_login(user_id, max_attempts=5, lock_minutes=5):
+    """Increment failed login counter and temporarily lock account after repeated failures."""
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT failed_login_attempts FROM users WHERE id = ?",
+            (user_id,)
+        )
+        row = cursor.fetchone()
+        attempts = (row["failed_login_attempts"] or 0) + 1 if row else 1
+        locked_until = None
+        if attempts >= max_attempts:
+            locked_until = (datetime.utcnow() + timedelta(minutes=lock_minutes)).isoformat()
+        cursor.execute(
+            """
+            UPDATE users
+            SET failed_login_attempts = ?, locked_until = ?
+            WHERE id = ?
+            """,
+            (attempts, locked_until, user_id)
+        )
+        connection.commit()
+        return attempts, locked_until
+    finally:
+        connection.close()
+
+
+def reset_login_failures(user_id):
+    """Reset failed login counter and update last_login_at on successful login."""
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            UPDATE users
+            SET failed_login_attempts = 0,
+                locked_until = NULL,
+                last_login_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (user_id,)
+        )
+        connection.commit()
+    finally:
+        connection.close()
 
 
 def update_permissions(
@@ -813,6 +887,42 @@ def get_sos_events(user_id, include_notifications=True):
     connection.close()
 
     return events
+
+
+def delete_sos_event(user_id, sos_event_id):
+    """
+    Deletes an SOS event owned by user_id along with its notification logs
+    and location breadcrumbs to preserve referential integrity.
+    """
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            "SELECT id FROM sos_events WHERE id = ? AND user_id = ?",
+            (sos_event_id, user_id),
+        )
+        if not cursor.fetchone():
+            return False
+
+        cursor.execute(
+            "DELETE FROM notification_logs WHERE sos_event_id = ?",
+            (sos_event_id,),
+        )
+        cursor.execute(
+            "DELETE FROM sos_location_breadcrumbs WHERE sos_event_id = ?",
+            (sos_event_id,),
+        )
+        cursor.execute(
+            "DELETE FROM sos_events WHERE id = ? AND user_id = ?",
+            (sos_event_id, user_id),
+        )
+
+        deleted = cursor.rowcount > 0
+        connection.commit()
+        return deleted
+    finally:
+        connection.close()
 
 
 # ============================================================

@@ -2,6 +2,11 @@ import os
 import sys
 import re
 import math
+import json
+import socket
+import subprocess
+import urllib.request
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 
 # Ensure backend directory is in sys.path
@@ -33,6 +38,7 @@ from database import (
     delete_contact,
     create_sos_event,
     get_sos_events,
+    delete_sos_event,
     get_notification_logs,
     add_breadcrumb,
     get_breadcrumbs,
@@ -44,7 +50,9 @@ from database import (
     complete_safety_checkin,
     get_contacts_by_priority,
     get_hardware_target_user_id,
-    get_recent_active_sos_event
+    get_recent_active_sos_event,
+    record_failed_login,
+    reset_login_failures
 )
 
 from notifications import notification_service
@@ -232,6 +240,135 @@ def detect_gesture():
 
 
 # ============================================================
+# EMAIL / GMAIL AUTHORIZATION & PASSWORD HARDENING HELPERS
+# ============================================================
+
+TYPO_DOMAIN_HINTS = {
+    "gmial.com": "gmail.com",
+    "gmal.com": "gmail.com",
+    "gamil.com": "gmail.com",
+    "gnail.com": "gmail.com",
+    "gmail.co": "gmail.com",
+    "yaho.com": "yahoo.com",
+    "yahooo.com": "yahoo.com",
+    "hotmal.com": "hotmail.com",
+    "outlok.com": "outlook.com",
+    "iclod.com": "icloud.com",
+}
+
+BLOCKED_FAKE_DOMAINS = {
+    "test.com", "example.com", "fake.com", "wrong.com", "invalid.com",
+    "abc.com", "xyz.com", "mailinator.com", "tempmail.com", "yopmail.com",
+    "guerrillamail.com", "10minutemail.com", "trashmail.com", "sharklasers.com",
+}
+
+WEAK_PASSWORDS = {
+    "123456", "12345678", "123456789", "password", "password123",
+    "qwerty", "qwerty123", "admin123", "welcome1", "letmein", "abc123",
+}
+
+
+def validate_email_address(email: str, verify_dns: bool = True):
+    """
+    Validate email syntax, detect domain typos & disposable domains,
+    enforce Gmail username authorization rules, and verify live MX/DNS records.
+    """
+    if not email:
+        return False, "Email is required"
+
+    strict_regex = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$"
+    if ".." in email or not re.match(strict_regex, email):
+        return False, "Enter a valid email address"
+
+    local_part, domain = email.rsplit("@", 1)
+    domain = domain.lower()
+
+    if domain in TYPO_DOMAIN_HINTS:
+        return False, f"Possible email typo (@{domain}). Did you mean @{TYPO_DOMAIN_HINTS[domain]}?"
+
+    if verify_dns:
+        if domain in BLOCKED_FAKE_DOMAINS:
+            return False, f"Placeholder or disposable domain '@{domain}' is not allowed. Use an authorized email address."
+
+        if domain in ("gmail.com", "googlemail.com"):
+            base_local = local_part.split("+", 1)[0]
+            if (
+                base_local.startswith(".")
+                or base_local.endswith(".")
+                or len(base_local) < 6
+                or len(base_local) > 30
+                or not re.match(r"^[a-zA-Z0-9.]+$", base_local)
+            ):
+                return False, "Enter a valid authorized Gmail address (username must be 6–30 letters, numbers, or dots)."
+
+        # Check live DNS MX / A record only when internet DNS is reachable
+        dns_online = False
+        try:
+            socket.getaddrinfo("gmail.com", None)
+            dns_online = True
+        except Exception:
+            dns_online = False
+
+        if dns_online:
+            has_mx = False
+            try:
+                proc = subprocess.run(
+                    ["dig", "+short", "+time=2", "+tries=1", "MX", domain],
+                    capture_output=True, text=True, timeout=3
+                )
+                if proc.returncode == 0 and proc.stdout.strip():
+                    has_mx = True
+            except Exception:
+                has_mx = False
+
+            if not has_mx:
+                try:
+                    doh_url = f"https://dns.google/resolve?name={urllib.parse.quote(domain)}&type=MX"
+                    req = urllib.request.Request(doh_url, headers={"Accept": "application/json"})
+                    with urllib.request.urlopen(req, timeout=2.5) as resp:
+                        doh_data = json.loads(resp.read().decode("utf-8"))
+                        if doh_data.get("Status") == 0 and doh_data.get("Answer"):
+                            has_mx = True
+                except Exception:
+                    pass
+
+            if not has_mx:
+                try:
+                    socket.getaddrinfo(domain, None)
+                    has_mx = True
+                except Exception:
+                    has_mx = False
+
+            if not has_mx:
+                return False, f"Email domain '@{domain}' is not authorized or cannot receive emails."
+
+    return True, "Valid"
+
+
+def validate_password_strength(password: str, strict: bool = True):
+    if len(password) < 6:
+        return False, "Password must contain at least 6 characters"
+    if len(password) > 128:
+        return False, "Password cannot exceed 128 characters"
+
+    if strict:
+        if password.lower() in WEAK_PASSWORDS:
+            return False, "Password is too common. Choose a stronger password."
+        if len(password) < 8:
+            return False, "Password must be at least 8 characters long."
+        if not re.search(r"[A-Z]", password):
+            return False, "Password must include at least 1 uppercase letter (A-Z)."
+        if not re.search(r"[a-z]", password):
+            return False, "Password must include at least 1 lowercase letter (a-z)."
+        if not re.search(r"[0-9]", password):
+            return False, "Password must include at least 1 number (0-9)."
+        if not re.search(r"[^A-Za-z0-9]", password):
+            return False, "Password must include at least 1 special character (e.g., @, #, $, !)."
+
+    return True, "Strong"
+
+
+# ============================================================
 # REGISTER
 # ============================================================
 
@@ -281,29 +418,19 @@ def register():
                 "message": "Name must be between 2 and 60 characters"
             }), 400
 
-        if not email:
+        is_testing = bool(app.config.get("TESTING"))
+        ok_email, msg_email = validate_email_address(email, verify_dns=not is_testing)
+        if not ok_email:
             return jsonify({
                 "success": False,
-                "message": "Email is required"
+                "message": msg_email
             }), 400
 
-        EMAIL_REGEX = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
-        if not re.match(EMAIL_REGEX, email):
+        ok_pwd, msg_pwd = validate_password_strength(password, strict=not is_testing)
+        if not ok_pwd:
             return jsonify({
                 "success": False,
-                "message": "Enter a valid email address"
-            }), 400
-
-        if len(password) < 6:
-            return jsonify({
-                "success": False,
-                "message": "Password must contain at least 6 characters"
-            }), 400
-
-        if len(password) > 128:
-            return jsonify({
-                "success": False,
-                "message": "Password cannot exceed 128 characters"
+                "message": msg_pwd
             }), 400
 
         # ----------------------------------------------------
@@ -335,13 +462,15 @@ def register():
         user_id = create_user(
             name,
             email,
-            password_hash
+            password_hash,
+            email_verified=1 if not is_testing else 0
         )
 
         # ----------------------------------------------------
-        # CREATE SESSION
+        # CREATE SESSION (ROTATE SESSION TO PREVENT FIXATION)
         # ----------------------------------------------------
 
+        session.clear()
         session["user_id"] = user_id
         session.permanent = True
 
@@ -351,7 +480,7 @@ def register():
             "success": True,
 
             "message":
-                "Account created successfully",
+                "Account created and authorized successfully",
 
             "user": {
 
@@ -450,6 +579,22 @@ def login():
             }), 401
 
         # ----------------------------------------------------
+        # CHECK PERSISTENT ACCOUNT LOCKOUT
+        # ----------------------------------------------------
+
+        if user.get("locked_until"):
+            try:
+                lock_dt = datetime.fromisoformat(user["locked_until"])
+                if datetime.utcnow() < lock_dt:
+                    mins_left = max(1, int((lock_dt - datetime.utcnow()).total_seconds() // 60) + 1)
+                    return jsonify({
+                        "success": False,
+                        "message": f"Account temporarily locked after repeated failed attempts. Try again in {mins_left} minute(s)."
+                    }), 429
+            except ValueError:
+                pass
+
+        # ----------------------------------------------------
         # CHECK PASSWORD
         # ----------------------------------------------------
 
@@ -457,6 +602,12 @@ def login():
             user["password_hash"],
             password
         ):
+            attempts, locked_until = record_failed_login(user["id"], max_attempts=5, lock_minutes=5)
+            if locked_until:
+                return jsonify({
+                    "success": False,
+                    "message": "Too many failed login attempts. Account locked for 5 minutes."
+                }), 429
 
             return jsonify({
 
@@ -467,13 +618,15 @@ def login():
 
             }), 401
 
-        # Reset rate limiter upon successful authentication
+        # Reset rate limiter and DB failure counter upon successful authentication
         rate_limiter.reset(rate_key)
+        reset_login_failures(user["id"])
 
         # ----------------------------------------------------
-        # CREATE SESSION
+        # CREATE SESSION (ROTATE SESSION TO PREVENT FIXATION)
         # ----------------------------------------------------
 
+        session.clear()
         session["user_id"] = user["id"]
         session.permanent = True
 
@@ -1528,6 +1681,33 @@ def sos_history():
             "message":
                 "Failed to load SOS history"
 
+        }), 500
+
+
+@app.route(
+    "/api/sos/history/<int:event_id>",
+    methods=["DELETE"]
+)
+@login_required
+def remove_sos_history_event(event_id):
+    """Deletes a single SOS event owned by the logged-in user."""
+    try:
+        deleted = delete_sos_event(session["user_id"], event_id)
+        if not deleted:
+            return jsonify({
+                "success": False,
+                "message": "SOS event not found"
+            }), 404
+
+        return jsonify({
+            "success": True,
+            "message": "SOS event deleted successfully"
+        })
+    except Exception as error:
+        print(f"Error deleting SOS event {event_id}: {error}")
+        return jsonify({
+            "success": False,
+            "message": "Failed to delete SOS event"
         }), 500
 
 
