@@ -1072,9 +1072,9 @@ def get_hardware_target_user_id(explicit_user_id=None, explicit_email=None):
     Priority:
       1. Explicit user_id or HARDWARE_USER_ID env var
       2. Explicit email or HARDWARE_USER_EMAIL env var
-      3. Non-test user with configured emergency contacts (preferring primary/latest real user)
+      3. Non-test user with configured emergency contacts (preferring most recently logged-in user)
       4. Any user with emergency contacts
-      5. Earliest registered user (or None if database has no users)
+      5. Most recently logged-in or earliest registered user (or None if database has no users)
     """
     connection = get_connection()
     try:
@@ -1087,9 +1087,9 @@ def get_hardware_target_user_id(explicit_user_id=None, explicit_email=None):
             if row:
                 return row["id"]
 
-        candidate_email = (explicit_email or os.getenv("HARDWARE_USER_EMAIL") or "").strip()
+        candidate_email = (explicit_email or os.getenv("HARDWARE_USER_EMAIL") or "").strip().lower()
         if candidate_email:
-            cursor.execute("SELECT id FROM users WHERE email = ? LIMIT 1", (candidate_email,))
+            cursor.execute("SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1", (candidate_email,))
             row = cursor.fetchone()
             if row:
                 return row["id"]
@@ -1102,7 +1102,7 @@ def get_hardware_target_user_id(explicit_user_id=None, explicit_email=None):
               AND u.email NOT LIKE '%@example.com'
               AND u.email NOT LIKE '%@test.com'
             GROUP BY u.id
-            ORDER BY MAX(ec.id) DESC
+            ORDER BY COALESCE(u.last_login_at, '') DESC, MAX(ec.id) DESC
             LIMIT 1
         """)
         row = cursor.fetchone()
@@ -1120,9 +1120,42 @@ def get_hardware_target_user_id(explicit_user_id=None, explicit_email=None):
         if row:
             return row["user_id"]
 
-        cursor.execute("SELECT id FROM users ORDER BY id ASC LIMIT 1")
+        cursor.execute("SELECT id FROM users ORDER BY COALESCE(last_login_at, '') DESC, id ASC LIMIT 1")
         row = cursor.fetchone()
         return row["id"] if row else None
+    finally:
+        connection.close()
+
+
+def get_fallback_real_contacts():
+    """
+    Fetch saved emergency contacts from real (non-test) user accounts as a resilience fallback
+    when an unauthenticated hardware trigger resolves a user without contacts.
+    """
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT ec.id, ec.user_id, ec.name, ec.phone, ec.telegram_chat_id,
+                   COALESCE(ec.priority, 1) AS priority, ec.created_at
+            FROM emergency_contacts ec
+            INNER JOIN users u ON u.id = ec.user_id
+            WHERE u.email NOT LIKE '%@sosguardian.local'
+              AND u.email NOT LIKE '%@example.com'
+              AND u.email NOT LIKE '%@test.com'
+            ORDER BY COALESCE(u.last_login_at, '') DESC, COALESCE(ec.priority, 1) ASC, ec.id DESC
+        """)
+        rows = cursor.fetchall()
+        seen_keys = set()
+        deduped = []
+        for row in rows:
+            item = dict(row)
+            key = (str(item.get("phone") or "").strip(), str(item.get("telegram_chat_id") or "").strip())
+            if key in seen_keys or (not key[0] and not key[1]):
+                continue
+            seen_keys.add(key)
+            deduped.append(item)
+        return deduped
     finally:
         connection.close()
 

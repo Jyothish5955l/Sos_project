@@ -114,19 +114,53 @@ class NotificationService:
             contacts = list(contacts)
 
         if hardware_info is not None:
-            env_phone = (os.getenv("ALERT_PHONE_NUMBER") or "").strip() or None
-            env_tg = (os.getenv("TELEGRAM_CHAT_ID") or "").strip() or None
-            existing_phones = {str(c.get("phone")).strip() for c in contacts if c.get("phone")}
+            raw_env_phones = os.getenv("ALERT_PHONE_NUMBER") or os.getenv("HTTPSMS_TO_NUMBER") or ""
+            raw_env_tgs = os.getenv("TELEGRAM_CHAT_ID") or os.getenv("TELEGRAM_DEFAULT_CHAT_ID") or ""
+            env_phones = [p.strip() for p in raw_env_phones.split(",") if p.strip()]
+            env_tgs = [t.strip() for t in raw_env_tgs.split(",") if t.strip()]
+
+            existing_phones = set()
+            for c in contacts:
+                if c.get("phone"):
+                    p_str = str(c.get("phone")).strip()
+                    existing_phones.add(p_str)
+                    existing_phones.add(HttpSMSProvider.format_e164(p_str))
             existing_tgs = {str(c.get("telegram_chat_id")).strip() for c in contacts if c.get("telegram_chat_id")}
-            if (env_phone and env_phone not in existing_phones) or (env_tg and env_tg not in existing_tgs):
+
+            new_phones = [p for p in env_phones if p not in existing_phones and HttpSMSProvider.format_e164(p) not in existing_phones]
+            new_tgs = [t for t in env_tgs if t not in existing_tgs]
+            max_env = max(len(new_phones), len(new_tgs))
+            for idx in range(max_env):
                 contacts.append({
                     "id": None,
-                    "name": "Configured Env Guardian",
-                    "phone": env_phone if (env_phone and env_phone not in existing_phones) else None,
-                    "telegram_chat_id": env_tg if (env_tg and env_tg not in existing_tgs) else None
+                    "name": "Configured Env Guardian" if idx == 0 else f"Configured Env Guardian #{idx + 1}",
+                    "phone": new_phones[idx] if idx < len(new_phones) else None,
+                    "telegram_chat_id": new_tgs[idx] if idx < len(new_tgs) else None
                 })
 
+        active_provider = os.getenv("SMS_PROVIDER", "mock").strip().lower()
+        httpsms_ready = HttpSMSProvider().is_configured()
+        telegram_ready = self.telegram.is_configured()
+        print(
+            f"📣 [NotificationService] Dispatching event_id={sos_event_id} user='{user_name}' "
+            f"trigger='{trigger_type}' hardware={bool(hardware_info)} contacts={len(contacts)} "
+            f"SMS_PROVIDER={active_provider} httpSMS_configured={httpsms_ready} "
+            f"Telegram_configured={telegram_ready}",
+            flush=True
+        )
+        if active_provider == "mock" and os.getenv("TESTING") != "true":
+            print(
+                "⚠️ [NotificationService] SMS_PROVIDER is set to 'mock'. Real SMS will NOT be sent! "
+                "Set SMS_PROVIDER=httpsms in Render/Environment to enable live SMS.",
+                flush=True
+            )
+
         if not contacts:
+            print(
+                "⚠️ [NotificationService] NO CONTACTS AVAILABLE — skipping SMS/Telegram dispatch "
+                "(add an emergency contact in the dashboard or set ALERT_PHONE_NUMBER / TELEGRAM_CHAT_ID).",
+                flush=True
+            )
             if sos_event_id:
                 update_sos_event_status(sos_event_id, "no_contacts")
             return {

@@ -230,6 +230,107 @@ class TestHardwareSOS(unittest.TestCase):
         self.assertGreater(data["notifications"]["total_contacts"], 0)
         self.assertEqual(data["notifications"]["overall_status"], "simulated")
 
+    @patch("urllib.request.urlopen")
+    def test_08_hardware_dispatches_live_telegram_and_httpsms_back_to_back(self, mock_urlopen):
+        """
+        Back-to-back FALL_DETECTED and MANUAL_BUTTON ESP32 triggers must both dispatch
+        live httpSMS + Telegram notifications using DB + env fallback recipients without cooldown blocking.
+        """
+        def _fake_urlopen(req, timeout=15):
+            resp = MagicMock()
+            resp.status = 200
+            if "api.telegram.org" in req.full_url:
+                resp.read.return_value = json.dumps({
+                    "ok": True,
+                    "result": {"message_id": 4321}
+                }).encode("utf-8")
+            else:
+                resp.read.return_value = json.dumps({
+                    "status": "success",
+                    "data": {"id": "httpsms_hw_ok"}
+                }).encode("utf-8")
+            resp.__enter__.return_value = resp
+            return resp
+
+        mock_urlopen.side_effect = _fake_urlopen
+
+        app.config["TESTING"] = False
+        try:
+            with patch.dict(os.environ, {
+                "TESTING": "false",
+                "SMS_PROVIDER": "httpsms",
+                "HTTPSMS_API_KEY": "uk_test_hw_key",
+                "HTTPSMS_FROM_NUMBER": "+916363703957",
+                "TELEGRAM_BOT_TOKEN": "123456:TEST_DYNAMIC_TG_TOKEN",
+                "HARDWARE_USER_ID": str(self.user_id),
+                "ALERT_PHONE_NUMBER": "9988776655",
+                "TELEGRAM_CHAT_ID": "99887766"
+            }):
+                r_fall = self.client.post("/api/sos", json={
+                    "device": "ESP32-SOS-01",
+                    "trigger": "FALL_DETECTED",
+                    "accel": 24.50
+                })
+                r_manual = self.client.post("/api/sos", json={
+                    "device": "ESP32-SOS-01",
+                    "trigger": "MANUAL_BUTTON",
+                    "accel": 9.81
+                })
+        finally:
+            app.config["TESTING"] = True
+
+        self.assertEqual(r_fall.status_code, 200)
+        self.assertEqual(r_manual.status_code, 200)
+        for body in (r_fall.get_json(), r_manual.get_json()):
+            summary = body["notifications"]["summary"]
+            self.assertGreaterEqual(summary["sms_sent"], 1)
+            self.assertGreaterEqual(summary["telegram_sent"], 1)
+
+        called_urls = [call[0][0].full_url for call in mock_urlopen.call_args_list]
+        self.assertTrue(any("api.httpsms.com/v1/messages/send" in u for u in called_urls))
+        self.assertTrue(any("api.telegram.org/bot123456:TEST_DYNAMIC_TG_TOKEN/sendMessage" in u for u in called_urls))
+
+    def test_09_hardware_fallback_real_contacts_when_target_empty(self):
+        """If resolved hardware user has 0 contacts in production, fallback to saved real contacts."""
+        import uuid
+        from database import get_connection
+        from werkzeug.security import generate_password_hash
+
+        empty_email = f"empty_hw_{uuid.uuid4().hex[:8]}@gmail.com"
+        empty_uid = create_user("Empty HW User", empty_email, generate_password_hash("Strong@123!"))
+        app.config["TESTING"] = False
+        try:
+            with patch.dict(os.environ, {
+                "SMS_PROVIDER": "mock",
+                "HARDWARE_USER_ID": str(empty_uid),
+                "ALERT_PHONE_NUMBER": "",
+                "TELEGRAM_CHAT_ID": ""
+            }):
+                os.environ.pop("TESTING", None)
+                res = self.client.post("/api/sos", json={
+                    "device": "ESP32-SOS-01",
+                    "trigger": "MANUAL_BUTTON",
+                    "accel": 10.1
+                })
+        finally:
+            os.environ["TESTING"] = "true"
+            app.config["TESTING"] = True
+            from database import delete_sos_event
+            conn = get_connection()
+            ev_ids = [r[0] for r in conn.execute("SELECT id FROM sos_events WHERE user_id = ?", (empty_uid,)).fetchall()]
+            conn.close()
+            for eid in ev_ids:
+                delete_sos_event(empty_uid, eid)
+            conn = get_connection()
+            conn.execute("DELETE FROM users WHERE id = ?", (empty_uid,))
+            conn.commit()
+            conn.close()
+
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertGreater(data["notifications"]["total_contacts"], 0)
+        self.assertNotEqual(data["notifications"]["overall_status"], "no_contacts")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,6 +50,7 @@ from database import (
     complete_safety_checkin,
     get_contacts_by_priority,
     get_hardware_target_user_id,
+    get_fallback_real_contacts,
     get_recent_active_sos_event,
     record_failed_login,
     reset_login_failures
@@ -1249,12 +1250,12 @@ def _handle_hardware_sos(data):
     raw_device = data.get("device")
     device = str(raw_device).strip()[:80] if raw_device is not None and str(raw_device).strip() else "ESP32-HARDWARE"
 
-    rate_resp = check_rate_limit(f"hw_sos:{device}", max_requests=20, window_seconds=60)
-    if rate_resp:
-        return rate_resp
-
     raw_trigger = data.get("trigger") if data.get("trigger") is not None else data.get("trigger_type")
     hw_trigger = str(raw_trigger).strip().upper()[:64] if raw_trigger is not None and str(raw_trigger).strip() else "HARDWARE_SOS"
+
+    rate_resp = check_rate_limit(f"hw_sos:{device}:{hw_trigger}", max_requests=20, window_seconds=60)
+    if rate_resp:
+        return rate_resp
 
     if "FALL" in hw_trigger:
         db_trigger_type = "fall_detection"
@@ -1274,6 +1275,15 @@ def _handle_hardware_sos(data):
             accel = None
 
     latitude, longitude, has_location, maps_url = _parse_sos_coordinates(data)
+    if not has_location:
+        env_lat = os.getenv("DEFAULT_LATITUDE")
+        env_lng = os.getenv("DEFAULT_LONGITUDE")
+        if env_lat and env_lng:
+            latitude, longitude, has_location, maps_url = _parse_sos_coordinates({
+                "latitude": env_lat,
+                "longitude": env_lng
+            })
+
     server_timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     target_user_id = session.get("user_id") or get_hardware_target_user_id(
@@ -1303,9 +1313,14 @@ def _handle_hardware_sos(data):
                 speed=data.get("speed")
             )
         except Exception as e_bc:
-            print(f"Initial breadcrumb error: {e_bc}")
+            print(f"Initial breadcrumb error: {e_bc}", flush=True)
 
     contacts = get_contacts(target_user_id) if target_user_id is not None else []
+    if not contacts and not bool(app.config.get("TESTING")) and os.getenv("TESTING") != "true":
+        contacts = get_fallback_real_contacts()
+        if contacts:
+            print(f"🆘 [HW SOS] Loaded {len(contacts)} fallback guardian contact(s) from database.", flush=True)
+
     user = get_user_by_id(target_user_id) if target_user_id is not None else None
     user_name = user["name"] if user else f"Hardware Device ({device})"
 
@@ -1324,6 +1339,7 @@ def _handle_hardware_sos(data):
         longitude=longitude,
         maps_url=maps_url,
         contacts=contacts,
+        user_id=target_user_id,
         hardware_info=hardware_info
     )
 
@@ -1331,22 +1347,23 @@ def _handle_hardware_sos(data):
     summary = delivery_report.get("summary", {})
     accel_log = f"{accel:.2f} m/s²" if accel is not None else "N/A"
 
-    print()
-    print("=" * 50)
-    print("🚨 HARDWARE SOS PROCESSING COMPLETE")
-    print("=" * 50)
-    print(f"🆔 Event ID : {event_id}")
-    print(f"📟 Device   : {device}")
-    print(f"⚡ Trigger  : {hw_trigger} (mapped: {db_trigger_type})")
-    print(f"📈 Accel    : {accel_log}")
-    print(f"🕒 Time     : {server_timestamp}")
-    print(f"🗺️ Maps     : {maps_url}")
-    print(f"👥 Contacts : {len(contacts)}")
-    print(f"📊 Status   : {status}")
-    print(f"📱 SMS      : sent={summary.get('sms_sent', 0)}, sim={summary.get('sms_simulated', 0)}, fail={summary.get('sms_failed', 0)}")
-    print(f"✈️ Telegram : sent={summary.get('telegram_sent', 0)}, sim={summary.get('telegram_simulated', 0)}, fail={summary.get('telegram_failed', 0)}")
-    print("=" * 50)
-    print()
+    print(flush=True)
+    print("=" * 50, flush=True)
+    print("🚨 HARDWARE SOS PROCESSING COMPLETE", flush=True)
+    print("=" * 50, flush=True)
+    print(f"🆔 Event ID : {event_id}", flush=True)
+    print(f"👤 User ID  : {target_user_id} ({user_name})", flush=True)
+    print(f"📟 Device   : {device}", flush=True)
+    print(f"⚡ Trigger  : {hw_trigger} (mapped: {db_trigger_type})", flush=True)
+    print(f"📈 Accel    : {accel_log}", flush=True)
+    print(f"🕒 Time     : {server_timestamp}", flush=True)
+    print(f"🗺️ Maps     : {maps_url}", flush=True)
+    print(f"👥 Contacts : {len(contacts)}", flush=True)
+    print(f"📊 Status   : {status}", flush=True)
+    print(f"📱 SMS      : sent={summary.get('sms_sent', 0)}, sim={summary.get('sms_simulated', 0)}, fail={summary.get('sms_failed', 0)}", flush=True)
+    print(f"✈️ Telegram : sent={summary.get('telegram_sent', 0)}, sim={summary.get('telegram_simulated', 0)}, fail={summary.get('telegram_failed', 0)}", flush=True)
+    print("=" * 50, flush=True)
+    print(flush=True)
 
     return jsonify({
         "status": "ok",
@@ -1388,8 +1405,16 @@ def sos():
 
     try:
 
+        raw_bytes = request.data or b""
         raw_body = request.get_json(force=True, silent=True)
         data = raw_body if isinstance(raw_body, dict) else {}
+
+        print(
+            f"📥 [/api/sos] Incoming POST from={request.remote_addr} "
+            f"content_type={request.content_type} authed={'user_id' in session} "
+            f"payload={data if data else raw_bytes.decode('utf-8', errors='replace')[:300]!r}",
+            flush=True
+        )
 
         has_hardware_fields = (
             "device" in data
@@ -1398,7 +1423,7 @@ def sos():
         )
 
         if "user_id" not in session:
-            has_raw_body = bool((request.data or b"").strip())
+            has_raw_body = bool(raw_bytes.strip())
             if not request.is_json and not has_raw_body:
                 return jsonify({
                     "success": False,
@@ -1406,7 +1431,7 @@ def sos():
                 }), 401
             return _handle_hardware_sos(data)
 
-        if has_hardware_fields and "trigger_type" not in data:
+        if "device" in data or (has_hardware_fields and "trigger_type" not in data):
             return _handle_hardware_sos(data)
 
         rate_resp = check_rate_limit(f"sos:{session['user_id']}", max_requests=1, window_seconds=3)

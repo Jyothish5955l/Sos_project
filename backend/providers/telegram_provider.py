@@ -18,10 +18,13 @@ class TelegramProvider:
     """
 
     def __init__(self, token=None):
-        if token is not None:
-            self.token = str(token).strip()
-        else:
-            self.token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+        self._explicit_token = str(token).strip() if token is not None else None
+
+    @property
+    def token(self):
+        if self._explicit_token is not None:
+            return self._explicit_token
+        return os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
     def is_configured(self):
         """Returns True if a non-placeholder bot token is present."""
@@ -84,29 +87,37 @@ class TelegramProvider:
             }
         )
 
+        print(f"✈️ [Telegram] Dispatching sendMessage to chat_id={chat_id_str} (url=https://api.telegram.org/bot***/sendMessage)", flush=True)
+
         try:
             with urllib.request.urlopen(req, timeout=10) as response:
-                response_data = json.loads(response.read().decode("utf-8"))
+                raw_status = getattr(response, "status", None)
+                status_code = raw_status if isinstance(raw_status, int) else 200
+                raw_body = response.read().decode("utf-8", errors="replace")
+                print(f"✈️ [Telegram] HTTP {status_code} response body: {raw_body}", flush=True)
+                response_data = json.loads(raw_body) if raw_body else {}
 
                 if response_data.get("ok"):
                     msg_id = response_data.get("result", {}).get("message_id")
-                    print(f"✈️ Telegram alert delivered to {chat_id_str} (msg_id: {msg_id})")
+                    print(f"✈️ Telegram alert delivered to {chat_id_str} (msg_id: {msg_id})", flush=True)
                     return {
                         "success": True,
                         "provider": "telegram",
                         "status": "sent",
                         "chat_id": chat_id_str,
-                        "message_id": msg_id
+                        "message_id": msg_id,
+                        "http_code": status_code
                     }
                 else:
                     err_desc = response_data.get("description", "Unknown Telegram error")
-                    print(f"⚠️ Telegram API error: {err_desc}")
+                    print(f"⚠️ [Telegram] API error (ok=false): {err_desc} | raw={raw_body}", flush=True)
                     return {
                         "success": False,
                         "provider": "telegram",
                         "status": "failed",
                         "chat_id": chat_id_str,
-                        "error": err_desc
+                        "error": err_desc,
+                        "http_code": status_code
                     }
 
         except urllib.error.HTTPError as error:
@@ -118,7 +129,7 @@ class TelegramProvider:
             except Exception:
                 error_desc = f"HTTP {error.code}: {error.reason}"
 
-            print(f"⚠️ Telegram HTTPError ({error.code}): {error_desc}")
+            print(f"⚠️ [Telegram] HTTPError HTTP {error.code} ({error.reason}) | desc={error_desc} | body={error_body}", flush=True)
 
             # Specific hints for common Telegram Bot API errors
             error_hint = error_desc
@@ -137,7 +148,7 @@ class TelegramProvider:
             }
 
         except urllib.error.URLError as error:
-            print(f"⚠️ Telegram URLError: {error.reason}")
+            print(f"⚠️ [Telegram] URLError: {error.reason}", flush=True)
             return {
                 "success": False,
                 "provider": "telegram",
@@ -147,7 +158,7 @@ class TelegramProvider:
             }
 
         except Exception as error:
-            print(f"⚠️ Telegram Unexpected Error: {error}")
+            print(f"⚠️ [Telegram] Unexpected Error ({type(error).__name__}): {error}", flush=True)
             return {
                 "success": False,
                 "provider": "telegram",

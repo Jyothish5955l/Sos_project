@@ -360,6 +360,11 @@ class HttpSMSProvider(BaseSMSProvider):
         from_number = self.format_e164(self.from_number)
 
         if not self.is_configured():
+            print(
+                f"⚠️ [httpSMS] Credentials unconfigured "
+                f"(api_key_set={bool(self.api_key)}, from_number_set={bool(self.from_number)})",
+                flush=True
+            )
             return {
                 "success": False,
                 "provider": "httpsms",
@@ -387,19 +392,28 @@ class HttpSMSProvider(BaseSMSProvider):
         last_error_result = None
 
         for attempt in range(1, max_attempts + 1):
+            print(
+                f"📱 [httpSMS] Dispatching POST {url} from={from_number} to={to_number} "
+                f"[attempt {attempt}/{max_attempts}]",
+                flush=True
+            )
             req = urllib.request.Request(url, data=data_bytes, headers=headers)
             try:
                 with urllib.request.urlopen(req, timeout=15) as response:
-                    resp_text = response.read().decode("utf-8")
+                    raw_status = getattr(response, "status", None)
+                    status_code = raw_status if isinstance(raw_status, int) else 200
+                    resp_text = response.read().decode("utf-8", errors="replace")
+                    print(f"📱 [httpSMS] HTTP {status_code} response body: {resp_text}", flush=True)
                     result = json.loads(resp_text) if resp_text else {}
                     msg_id = result.get("id") or (result.get("data", {}).get("id") if isinstance(result.get("data"), dict) else None)
-                    print(f"📱 httpSMS alert dispatched to {to_number} (ID: {msg_id})")
+                    print(f"📱 httpSMS alert dispatched to {to_number} (ID: {msg_id})", flush=True)
                     return {
                         "success": True,
                         "provider": "httpsms",
                         "status": "sent",
                         "phone": to_number,
                         "message_id": msg_id,
+                        "http_code": status_code,
                         "response": result
                     }
             except urllib.error.HTTPError as error:
@@ -417,7 +431,11 @@ class HttpSMSProvider(BaseSMSProvider):
                         "Keys starting with 'pk_' are Phone API Keys used only for logging into the Android app."
                     )
 
-                print(f"⚠️ httpSMS HTTP Error ({error.code}) [attempt {attempt}/{max_attempts}]: {err_msg}")
+                print(
+                    f"⚠️ [httpSMS] HTTPError HTTP {error.code} ({error.reason}) "
+                    f"[attempt {attempt}/{max_attempts}]: {err_msg} | body={error_body}",
+                    flush=True
+                )
                 last_error_result = {
                     "success": False,
                     "provider": "httpsms",
@@ -429,7 +447,7 @@ class HttpSMSProvider(BaseSMSProvider):
                 if error.code not in retryable_http_codes or attempt == max_attempts:
                     return last_error_result
             except urllib.error.URLError as error:
-                print(f"⚠️ httpSMS URLError [attempt {attempt}/{max_attempts}]: {error.reason}")
+                print(f"⚠️ [httpSMS] URLError [attempt {attempt}/{max_attempts}]: {error.reason}", flush=True)
                 last_error_result = {
                     "success": False,
                     "provider": "httpsms",
@@ -440,7 +458,11 @@ class HttpSMSProvider(BaseSMSProvider):
                 if attempt == max_attempts:
                     return last_error_result
             except Exception as error:
-                print(f"⚠️ httpSMS Exception [attempt {attempt}/{max_attempts}]: {error}")
+                print(
+                    f"⚠️ [httpSMS] Exception ({type(error).__name__}) "
+                    f"[attempt {attempt}/{max_attempts}]: {error}",
+                    flush=True
+                )
                 last_error_result = {
                     "success": False,
                     "provider": "httpsms",
