@@ -6,8 +6,11 @@ database persistence, CORS headers, and active alert dashboard exposure.
 
 import os
 import sys
+import json
 import unittest
-from unittest.mock import patch
+import urllib.error
+from io import BytesIO
+from unittest.mock import patch, MagicMock
 
 BACKEND_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend")
 if BACKEND_DIR not in sys.path:
@@ -23,7 +26,7 @@ from database import (
     add_contact,
     get_contacts
 )
-from providers.sms_provider import format_emergency_sms
+from providers.sms_provider import format_emergency_sms, HttpSMSProvider
 from providers.telegram_provider import TelegramProvider
 from rate_limiter import rate_limiter
 
@@ -183,6 +186,49 @@ class TestHardwareSOS(unittest.TestCase):
         self.assertTrue(active_data["active"])
         self.assertEqual(active_data["event"]["id"], created_id)
         self.assertEqual(active_data["event"]["device_id"], "ESP32-SOS-01")
+
+    @patch("urllib.request.urlopen")
+    def test_06_httpsms_transient_retry_on_429(self, mock_urlopen):
+        """HttpSMSProvider should retry transient 429/5xx errors and succeed on retry."""
+        http_429 = urllib.error.HTTPError(
+            url="https://api.httpsms.com/v1/messages/send",
+            code=429,
+            msg="Too Many Requests",
+            hdrs={},
+            fp=BytesIO(b'{"message": "rate limit"}')
+        )
+        ok_resp = MagicMock()
+        ok_resp.read.return_value = json.dumps({
+            "status": "success",
+            "data": {"id": "msg_retry_ok"}
+        }).encode("utf-8")
+        ok_resp.__enter__.return_value = ok_resp
+
+        mock_urlopen.side_effect = [http_429, ok_resp]
+        provider = HttpSMSProvider(api_key="uk_test_key", from_number="+916363703957")
+        res = provider.send_sms("9876543210", "🚨 SOS EMERGENCY ALERT!")
+
+        self.assertTrue(res["success"])
+        self.assertEqual(res["status"], "sent")
+        self.assertEqual(res["message_id"], "msg_retry_ok")
+        self.assertEqual(mock_urlopen.call_count, 2)
+
+    def test_07_hand_gesture_sos_parity(self):
+        """Authenticated hand_gesture trigger should dispatch notifications like manual trigger."""
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.user_id
+
+        res = self.client.post("/api/sos", json={
+            "trigger_type": "hand_gesture",
+            "latitude": 12.3470,
+            "longitude": 76.6080
+        })
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertTrue(data["success"])
+        self.assertEqual(data["event"]["trigger_type"], "hand_gesture")
+        self.assertGreater(data["notifications"]["total_contacts"], 0)
+        self.assertEqual(data["notifications"]["overall_status"], "simulated")
 
 
 if __name__ == "__main__":

@@ -1814,9 +1814,28 @@ async function sendSosRequest(
                 ? "📍 Location coordinates attached."
                 : "⚠️ Location unavailable — alert dispatched without GPS.";
 
+        const notifSummary = data.notifications?.summary || {};
+        const sentTotal = (notifSummary.sms_sent || 0) + (notifSummary.telegram_sent || 0);
+        const failedTotal = (notifSummary.sms_failed || 0) + (notifSummary.telegram_failed || 0);
+        const simTotal = (notifSummary.sms_simulated || 0) + (notifSummary.telegram_simulated || 0);
+
+        let deliveryNote = "";
+        if (sentTotal > 0) {
+            deliveryNote = `\n\n✅ Alert delivered (${sentTotal} sent${failedTotal > 0 ? `, ${failedTotal} failed` : ""}).`;
+        } else if (failedTotal > 0) {
+            const firstErr = (data.notifications?.results || [])
+                .map(r => r?.channels?.sms?.error || r?.channels?.telegram?.error)
+                .find(Boolean);
+            deliveryNote = `\n\n⚠️ Delivery failed (${failedTotal} failed)${firstErr ? `: ${firstErr}` : "."}`;
+        } else if (simTotal > 0) {
+            deliveryNote = `\n\nℹ️ Simulated delivery (${simTotal} simulated). Configure live gateway credentials for carrier SMS.`;
+        } else if ((data.notifications?.total_contacts || 0) === 0) {
+            deliveryNote = "\n\n⚠️ No emergency contacts configured. Add a guardian in Guardians & Tiers.";
+        }
+
         alert(
             `🚨 SOS ACTIVATED!\n\n` +
-            `Emergency event recorded.\n${locNote}`
+            `Emergency event recorded.\n${locNote}${deliveryNote}`
         );
 
         loadHistory();
@@ -2814,6 +2833,15 @@ window.testContactNotification =
    SOS HISTORY
    ============================================================ */
 
+function parseServerTimestamp(ts) {
+    if (!ts) return new Date();
+    const s = String(ts).trim();
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)) {
+        return new Date(s.replace(" ", "T") + "Z");
+    }
+    return new Date(s);
+}
+
 async function loadHistory() {
 
     try {
@@ -2882,7 +2910,7 @@ async function loadHistory() {
                         icoCls = "purple";
                         tagCls = "indigo";
                     }
-                    const dt = new Date(ev.created_at).toLocaleString([], {
+                    const dt = parseServerTimestamp(ev.created_at).toLocaleString([], {
                         month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
                     });
                         const hwSubtitle = ev.device_id
@@ -2924,7 +2952,7 @@ async function loadHistory() {
                     event => {
 
                         const date =
-                            new Date(
+                            parseServerTimestamp(
                                 event.created_at
                             )
                             .toLocaleString();
@@ -2941,17 +2969,23 @@ async function loadHistory() {
 
                         const notifHtml =
                             (event.notifications && event.notifications.length > 0)
-                                ? `<div style="margin-top: 8px; display:flex; flex-wrap:wrap; gap:6px;">
+                                ? `<div style="margin-top: 8px; display:flex; flex-direction:column; gap:5px;">
+                                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
                                     ${event.notifications.map(n => {
                                         const icon = n.channel === "telegram" ? "✈️" : "📱";
                                         const isSent = n.status === "sent";
                                         const isSim = n.status === "simulated";
                                         const color = isSent ? "#15803d" : (isSim ? "#1d4ed8" : "#b91c1c");
                                         const bg = isSent ? "#dcfce7" : (isSim ? "#dbeafe" : "#fee2e2");
-                                        return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; background:${bg}; color:${color}; font-size:11px; font-weight:700;">
+                                        const tip = n.error_message ? ` title="${escapeHtml(n.error_message)}"` : "";
+                                        return `<span${tip} style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; background:${bg}; color:${color}; font-size:11px; font-weight:700;">
                                             ${icon} ${escapeHtml(n.channel)}: ${escapeHtml(n.status)}
                                         </span>`;
                                     }).join("")}
+                                    </div>
+                                    ${event.notifications.filter(n => n.status === "failed" && n.error_message).map(n =>
+                                        `<div style="font-size:11.5px; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:4px 8px;">⚠️ ${escapeHtml(n.channel)} error: ${escapeHtml(n.error_message)}</div>`
+                                    ).join("")}
                                    </div>`
                                 : "";
 

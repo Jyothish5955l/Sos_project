@@ -6,6 +6,7 @@ Supports Mock simulation, Twilio, and Fast2SMS with provider-independent interfa
 import os
 import json
 import re
+import time
 import base64
 import urllib.request
 import urllib.parse
@@ -374,74 +375,86 @@ class HttpSMSProvider(BaseSMSProvider):
             "to": to_number
         }
         data_bytes = json.dumps(payload).encode("utf-8")
+        headers = {
+            "x-api-key": self.api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "SOS-Guardian-HttpSMS/1.0"
+        }
 
-        req = urllib.request.Request(
-            url,
-            data=data_bytes,
-            headers={
-                "x-api-key": self.api_key,
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "User-Agent": "SOS-Guardian-HttpSMS/1.0"
-            }
-        )
+        max_attempts = 2
+        retryable_http_codes = {429, 500, 502, 503, 504}
+        last_error_result = None
 
-        try:
-            with urllib.request.urlopen(req, timeout=12) as response:
-                resp_text = response.read().decode("utf-8")
-                result = json.loads(resp_text) if resp_text else {}
-                msg_id = result.get("id") or (result.get("data", {}).get("id") if isinstance(result.get("data"), dict) else None)
-                print(f"📱 httpSMS alert dispatched to {to_number} (ID: {msg_id})")
-                return {
-                    "success": True,
-                    "provider": "httpsms",
-                    "status": "sent",
-                    "phone": to_number,
-                    "message_id": msg_id,
-                    "response": result
-                }
-        except urllib.error.HTTPError as error:
-            error_body = error.read().decode("utf-8", errors="ignore")
+        for attempt in range(1, max_attempts + 1):
+            req = urllib.request.Request(url, data=data_bytes, headers=headers)
             try:
-                parsed = json.loads(error_body)
-                err_msg = parsed.get("message") or parsed.get("error") or str(error)
-            except Exception:
-                err_msg = f"HTTP {error.code}: {error.reason}"
+                with urllib.request.urlopen(req, timeout=15) as response:
+                    resp_text = response.read().decode("utf-8")
+                    result = json.loads(resp_text) if resp_text else {}
+                    msg_id = result.get("id") or (result.get("data", {}).get("id") if isinstance(result.get("data"), dict) else None)
+                    print(f"📱 httpSMS alert dispatched to {to_number} (ID: {msg_id})")
+                    return {
+                        "success": True,
+                        "provider": "httpsms",
+                        "status": "sent",
+                        "phone": to_number,
+                        "message_id": msg_id,
+                        "response": result
+                    }
+            except urllib.error.HTTPError as error:
+                error_body = error.read().decode("utf-8", errors="ignore")
+                try:
+                    parsed = json.loads(error_body)
+                    err_msg = parsed.get("message") or parsed.get("error") or str(error)
+                except Exception:
+                    err_msg = f"HTTP {error.code}: {error.reason}"
 
-            if error.code == 401:
-                err_msg = (
-                    f"401 Unauthorized: {err_msg} - "
-                    "Make sure you use the Account API Key from https://httpsms.com/settings. "
-                    "Keys starting with 'pk_' are Phone API Keys used only for logging into the Android app."
-                )
+                if error.code == 401:
+                    err_msg = (
+                        f"401 Unauthorized: {err_msg} - "
+                        "Make sure you use the Account API Key from https://httpsms.com/settings. "
+                        "Keys starting with 'pk_' are Phone API Keys used only for logging into the Android app."
+                    )
 
-            print(f"⚠️ httpSMS HTTP Error ({error.code}): {err_msg}")
-            return {
-                "success": False,
-                "provider": "httpsms",
-                "status": "failed",
-                "phone": to_number,
-                "error": err_msg,
-                "http_code": error.code
-            }
-        except urllib.error.URLError as error:
-            print(f"⚠️ httpSMS URLError: {error.reason}")
-            return {
-                "success": False,
-                "provider": "httpsms",
-                "status": "failed",
-                "phone": to_number,
-                "error": f"Network error: {error.reason}"
-            }
-        except Exception as error:
-            print(f"⚠️ httpSMS Exception: {error}")
-            return {
-                "success": False,
-                "provider": "httpsms",
-                "status": "failed",
-                "phone": to_number,
-                "error": str(error)
-            }
+                print(f"⚠️ httpSMS HTTP Error ({error.code}) [attempt {attempt}/{max_attempts}]: {err_msg}")
+                last_error_result = {
+                    "success": False,
+                    "provider": "httpsms",
+                    "status": "failed",
+                    "phone": to_number,
+                    "error": err_msg,
+                    "http_code": error.code
+                }
+                if error.code not in retryable_http_codes or attempt == max_attempts:
+                    return last_error_result
+            except urllib.error.URLError as error:
+                print(f"⚠️ httpSMS URLError [attempt {attempt}/{max_attempts}]: {error.reason}")
+                last_error_result = {
+                    "success": False,
+                    "provider": "httpsms",
+                    "status": "failed",
+                    "phone": to_number,
+                    "error": f"Network error: {error.reason}"
+                }
+                if attempt == max_attempts:
+                    return last_error_result
+            except Exception as error:
+                print(f"⚠️ httpSMS Exception [attempt {attempt}/{max_attempts}]: {error}")
+                last_error_result = {
+                    "success": False,
+                    "provider": "httpsms",
+                    "status": "failed",
+                    "phone": to_number,
+                    "error": str(error)
+                }
+                if attempt == max_attempts:
+                    return last_error_result
+
+            if os.getenv("TESTING") != "true":
+                time.sleep(0.8)
+
+        return last_error_result
 
 
 def get_sms_provider(provider_name=None) -> BaseSMSProvider:
